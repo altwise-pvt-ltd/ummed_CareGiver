@@ -1,0 +1,198 @@
+import { caregiverApi } from '@/shared/api/caregiverApi';
+import { demoApiFor } from '@/shared/api/demoApi';
+
+// Data for the signed-in parent. Pages only talk to this module.
+// A real parent reads the /api/caregiver endpoints (caregiverApi.js). The dev demo parent has no
+// token, so the same calls are answered from mock data (demoApi.js) with the same JSON shapes.
+// The mappers below turn that JSON into what the pages use: string ids (they are compared with
+// URL params such as ?child=10), a cover URL plus alt text, and app links without "/caregiver".
+// The server enforces who may see what; these functions only shape and combine the answers.
+
+const source = (user) => (user?.isDemo ? demoApiFor(user) : caregiverApi);
+const str = (value) => (value === null || value === undefined ? null : String(value));
+const isStatus = (err, status, code) => err?.status === status && (!code || err.details?.code === code);
+
+export const COMMENT_MAX_LENGTH = 1000;
+
+// ---------- Mappers ----------
+const toCentre = (c) => (c ? { ...c, branchId: str(c.branchId) } : null);
+
+const toChild = (c) => ({
+  id: str(c.childId),
+  name: c.fullName,
+  age: c.ageYears,
+  status: c.childStatus,
+  therapies: c.therapies ?? [],
+  centre: toCentre(c.centre),
+  branchId: str(c.centre?.branchId),
+  nextReview: c.nextReview ?? null,
+  glance: c.glance ?? {},
+  counts: { sessionReports: 0, childReports: 0, goals: 0, ...c.counts },
+});
+
+const toSession = (s) => ({ ...s, id: str(s.sessionId) });
+const toGoal = (g) => ({ ...g, id: str(g.goalId) });
+const toFee = (f) => ({ ...f, id: str(f.feeId) });
+const toReport = (r) => ({ ...r, id: str(r.reportId) });
+
+const NO_FLAGS = { helpful: false, thanks: false, saved: false, going: false };
+const toPost = (p) => ({
+  ...p,
+  id: str(p.postId),
+  branchId: str(p.branchId),
+  cover: p.cover?.url ?? null,
+  coverAlt: p.cover?.alt ?? '',
+  topics: p.topics ?? [],
+  reactions: { helpful: 0, thanks: 0, ...p.reactions },
+  mine: { ...NO_FLAGS, ...p.mine },
+  commentCount: p.commentCount ?? 0,
+});
+
+const toComment = (c) => ({ ...c, id: str(c.commentId), replies: (c.replies ?? []).map(toComment) });
+
+/**
+ * Notification links from the API are server-built paths under /caregiver (e.g. /caregiver/feed/12).
+ * This app's pages sit at the root, so the prefix goes. Anything that isn't a plain in-app path
+ * (an absolute or protocol-relative URL) falls back to the notifications page.
+ */
+export function appPath(link) {
+  if (typeof link !== 'string' || !link.startsWith('/') || link.startsWith('//') || link.startsWith('/\\')) {
+    return '/notifications';
+  }
+  const path = link.replace(/^\/caregiver(?=$|[/?#])/, '');
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
+const toNotification = (n) => ({ ...n, id: str(n.notificationId), link: appPath(n.link) });
+
+const pageOf = (res, map) => ({ ...res, items: (res?.items ?? []).map(map), totalCount: res?.totalCount ?? 0 });
+
+// ---------- My Child (C1-C7) ----------
+export const getMyChildren = async (user) => ((await source(user).children())?.items ?? []).map(toChild);
+
+/** Past sessions, newest first, a page at a time. `monthSummary` covers this month for all therapies. */
+export const getChildSessionReports = async (user, childId, { therapy, page = 1, pageSize = 8 } = {}) => {
+  const res = await source(user).sessionReports(childId, { therapy: therapy === 'all' ? undefined : therapy, page, pageSize });
+  return { ...pageOf(res, toSession), monthSummary: res?.monthSummary ?? null };
+};
+
+/** Booked sessions and centre closures in the next `days` days. */
+export const getComingUp = async (user, childId, days = 7) => {
+  const res = await source(user).comingUp(childId, days);
+  return { sessions: (res?.sessions ?? []).map(toSession), closures: res?.closures ?? [] };
+};
+
+export const getChildGoals = async (user, childId) => {
+  const res = await source(user).goals(childId);
+  return { items: (res?.items ?? []).map(toGoal), summary: res?.summary ?? null };
+};
+
+/** Fees for one year, plus everything still due (any year). */
+export const getChildFees = async (user, childId, year) => {
+  const res = await source(user).fees(childId, year);
+  return {
+    ...res,
+    availableYears: res?.availableYears ?? [],
+    due: { totalAmount: 0, earliestDueDate: null, isOverdue: false, ...res?.due, items: (res?.due?.items ?? []).map(toFee) },
+    yearTotals: { paid: 0, pending: 0, ...res?.yearTotals },
+    monthlyPackagePerTherapy: res?.monthlyPackagePerTherapy ?? null,
+    items: (res?.items ?? []).map(toFee),
+  };
+};
+
+export const getChildReports = async (user, childId) => ((await source(user).reports(childId))?.items ?? []).map(toReport);
+
+/** Downloads a shared report's PDF. Throws an ApiError (409 REPORT_PDF_NOT_READY while it is being made). */
+export async function downloadChildReport(user, childId, report) {
+  const { blob, filename } = await source(user).reportPdf(childId, report.id);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename ?? `${report.title || 'report'}-v${report.version ?? 1}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const isPdfNotReady = (err) => isStatus(err, 409, 'REPORT_PDF_NOT_READY');
+
+// ---------- Feed (F1-F5) ----------
+/** category: all | articles | tips | events | notices | stories | saved */
+export const getFeed = async (user, { category = 'all', topic, q, page = 1, pageSize = 5 } = {}) => {
+  const res = await source(user).feed({ category, topic: topic || undefined, q: q || undefined, page, pageSize });
+  return { ...pageOf(res, toPost), featured: res?.featured ? toPost(res.featured) : null, hasSaved: Boolean(res?.hasSaved) };
+};
+
+export const getFeedSidebar = async (user) => {
+  const res = await source(user).feedSidebar();
+  return {
+    pinnedNotices: (res?.pinnedNotices ?? []).map((p) => ({ ...p, id: str(p.postId), branchId: str(p.branchId) })),
+    upcomingEvents: (res?.upcomingEvents ?? []).map((p) => ({ ...p, id: str(p.postId), going: Boolean(p.going) })),
+    popularTopics: res?.popularTopics ?? [],
+  };
+};
+
+/** One post, or null when it doesn't exist or this parent can't see it (the API answers 404). */
+export const getPost = async (user, postId) => {
+  try {
+    return toPost(await source(user).post(postId));
+  } catch (err) {
+    if (isStatus(err, 404)) return null;
+    throw err;
+  }
+};
+
+/**
+ * Turns one of the parent's own flags on a post on or off: helpful | thanks | saved | going.
+ * Returns `{ reactions, mine }` to merge into the post.
+ */
+export async function togglePostFlag(user, post, flag) {
+  const api = source(user);
+  const on = !post.mine[flag];
+  try {
+    if (on) {
+      const res = await api.setReaction(post.id, flag);
+      return { reactions: { ...post.reactions, ...res?.reactions }, mine: { ...post.mine, ...res?.mine, [flag]: true } };
+    }
+    await api.removeReaction(post.id, flag); // 204, no body
+  } catch (err) {
+    // Already the way we asked (another tab, or a double tap): show it that way.
+    const alreadyThere = on ? isStatus(err, 409, 'ALREADY_SET') : isStatus(err, 404);
+    if (!alreadyThere) throw err;
+    return { reactions: post.reactions, mine: { ...post.mine, [flag]: on } };
+  }
+  const reactions = flag in post.reactions ? { ...post.reactions, [flag]: Math.max(0, post.reactions[flag] - 1) } : post.reactions;
+  return { reactions, mine: { ...post.mine, [flag]: false } };
+}
+
+// ---------- Notifications (N1-N4) ----------
+/** filter: all | unread | child | community | notices */
+export const getNotifications = async (user, { filter = 'all', page = 1, pageSize = 20 } = {}) => {
+  const res = await source(user).notifications({ filter, page, pageSize });
+  return { ...pageOf(res, toNotification), unreadCount: res?.unreadCount ?? 0 };
+};
+export const getUnreadCount = async (user) => (await source(user).unreadCount())?.unreadCount ?? 0;
+export const markNotificationRead = (user, id) => source(user).markNotificationRead(id);
+export const markAllNotificationsRead = (user) => source(user).markAllNotificationsRead();
+
+// ---------- Comments (K1-K4) ----------
+/** Top-level comments, oldest first, each with its replies. null when the API's comments switch is off (404). */
+export const getComments = async (user, postId) => {
+  try {
+    return ((await source(user).comments(postId))?.items ?? []).map(toComment);
+  } catch (err) {
+    if (isStatus(err, 404)) return null;
+    throw err;
+  }
+};
+
+export const addComment = async (user, postId, text, parentId = null) => {
+  const body = typeof text === 'string' ? text.trim() : '';
+  if (!body) throw new Error('Please write a comment first.');
+  if (body.length > COMMENT_MAX_LENGTH) throw new Error(`Comments can be up to ${COMMENT_MAX_LENGTH} characters.`);
+  return toComment(await source(user).addComment(postId, body, parentId));
+};
+
+export const toggleCommentLike = (user, comment) =>
+  comment.likedByMe ? source(user).unlikeComment(comment.id) : source(user).likeComment(comment.id);

@@ -1,0 +1,207 @@
+/* Parent sign-in. Web: photo on the left, form on the right. Mobile: photo header, form below. */
+
+.pl-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(360px, 44%) 1fr;
+  background: var(--color-surface);
+}
+
+/* ---------- Photo ---------- */
+.pl-photo {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 48px;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(18, 63, 128, 0) 45%, rgba(18, 63, 128, 0.88) 100%),
+    url('@/assets/images/login-family.jpg') 64% center / cover no-repeat; /* keeps mother and daughter in view */
+}
+.pl-photo__line { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+.pl-photo__sub { margin: 8px 0 0; max-width: 440px; font-size: 15px; line-height: 1.5; opacity: 0.92; }
+
+/* ---------- Form side ---------- */
+.pl-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 40px 24px;
+  min-width: 0;
+}
+.pl-logo { align-self: flex-start; width: 180px; height: auto; }
+.pl-card { flex: 1; width: 100%; max-width: 420px; display: flex; flex-direction: column; justify-content: center; padding: 32px 0; }
+.pl-foot {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.pl-foot span, .pl-foot a { display: inline-flex; align-items: center; gap: 6px; }
+
+.pl-form { position: relative; display: flex; flex-direction: column; gap: 18px; }
+.pl-heading { display: flex; flex-direction: column; gap: 6px; }
+.pl-wave { margin: 0; font-size: 14px; font-weight: 700; color: var(--color-primary); }
+.pl-title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; color: var(--color-text); }
+.pl-sub { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-muted); }
+
+.pl-field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--color-text); }
+
+/* Mobile number with a fixed +91 */
+.pl-phone {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.pl-phone:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-soft); }
+.pl-phone--invalid, .pl-phone--invalid:focus-within { border-color: var(--color-danger); box-shadow: 0 0 0 4px var(--color-danger-soft); }
+.pl-phone__code {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px 0 14px;
+  border-right: 1px solid var(--color-border);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.pl-phone input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 14px;
+  border: none;
+  background: none;
+  font-size: 16px; /* 16px stops phones zooming in on focus */
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+.pl-phone input:focus { outline: none; }
+.pl-phone input::placeholder { color: #a3afbf; font-weight: 500; }
+
+/* Code: one real input over a row of boxes */
+.pl-code { position: relative; display: flex; gap: 10px; }
+.pl-code__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+.pl-code__box {
+  width: 56px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--color-text);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.pl-code__box--filled { background: var(--color-primary-soft); border-color: transparent; }
+.pl-code__input:focus ~ .pl-code__box--active { border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-soft); }
+.pl-code--invalid .pl-code__box { border-color: var(--color-danger); background: var(--color-surface); }
+.pl-code__input:disabled ~ .pl-code__box { opacity: 0.6; }
+
+.pl-submit {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 12px;
+  background: var(--color-primary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.pl-submit:hover:not(:disabled) { background: var(--color-primary-dark); }
+.pl-submit:disabled { cursor: default; opacity: 0.55; }
+.pl-spinner { width: 18px; height: 18px; border: 3px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; border-radius: 50%; animation: pl-spin 0.7s linear infinite; }
+
+.pl-hint { margin: -6px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--color-muted); }
+
+.pl-msg { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+.pl-msg svg { flex-shrink: 0; margin-top: 1px; }
+.pl-msg--danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.pl-msg--warning { background: var(--color-warning-soft); color: var(--color-warning); }
+.pl-msg--info { background: var(--color-info-soft); color: var(--color-info); }
+.pl-msg--success { background: var(--color-success-soft); color: var(--color-success); }
+
+.pl-note { display: flex; gap: 10px; padding: 14px; border-radius: 12px; background: var(--color-bg); color: var(--color-primary); }
+.pl-note svg { flex-shrink: 0; }
+.pl-note div { display: flex; flex-direction: column; gap: 4px; }
+.pl-note strong { font-size: 13px; color: var(--color-text); }
+.pl-note span { font-size: 13px; line-height: 1.45; color: var(--color-muted); }
+
+.pl-back {
+  align-self: flex-start;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.pl-badge { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--color-primary-soft); color: var(--color-primary); }
+
+.pl-link { padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--color-primary); text-decoration: none; cursor: pointer; }
+.pl-link:hover { text-decoration: underline; }
+.pl-resend { margin: 0; text-align: center; font-size: 14px; color: var(--color-muted); }
+.pl-resend span { font-weight: 600; color: var(--color-text); }
+
+.pl-submit:focus-visible, .pl-link:focus-visible, .pl-back:focus-visible {
+  outline: 3px solid rgba(26, 86, 168, 0.45);
+  outline-offset: 2px;
+}
+
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pl-spinner { animation-duration: 2s; } }
+
+/* ---------- Tablet: narrower photo ---------- */
+@media (max-width: 1023px) {
+  .pl-page { grid-template-columns: 36% 1fr; }
+  .pl-photo { padding: 32px; background-position: 0 0, 76% center; } /* narrow panel: both faces */
+  .pl-photo__line { font-size: 24px; }
+  .pl-panel { padding: 28px 32px 20px; }
+}
+
+/* ---------- Mobile: photo header on top ---------- */
+@media (max-width: 699px) {
+  .pl-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .pl-photo {
+    height: 220px;
+    padding: 0;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0) 55%, #fff 100%),
+      url('@/assets/images/login-family.jpg') 70% 30% / cover no-repeat;
+  }
+  .pl-photo__text { display: none; }
+  .pl-panel { padding: 0 20px 20px; margin-top: -24px; position: relative; }
+  .pl-logo { width: 150px; }
+  .pl-card { justify-content: flex-start; padding: 20px 0 28px; }
+  .pl-title { font-size: 22px; }
+  .pl-code__box { flex: 1; width: auto; max-width: 64px; }
+  .pl-foot { flex-direction: column; align-items: center; }
+}

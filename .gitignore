@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+playwright.config.js 
+playwright.live.config.js 
+# Local configuration
+*.local
+
+# Claude Code settings and agents (local only)
+.claude/
+e2e/ 
+docs/ 
+# Postman collection (local API testing)
+endpoint Collection/
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE settings
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db

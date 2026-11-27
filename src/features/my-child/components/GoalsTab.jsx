@@ -1,0 +1,144 @@
+import { useAuth } from '@/shared/auth/useAuth';
+import { getChildGoals } from '@/shared/api/dataService';
+import { useAsync } from '@/shared/hooks/useAsync';
+import { EmptyState, LoadError, Loading } from '@/shared/components';
+import { CalendarDayIcon, ClockIcon, InfoIcon, LightbulbIcon, TargetIcon } from '@/shared/components/icons';
+import { daysFromToday, shortDate } from '@/shared/lib/dateLabels';
+import { firstName, therapyName, toneClass } from '@/shared/lib/therapy';
+import { ContactCard, NextReviewCard } from './RailCards';
+
+// What the parent sees for each goal's progress.
+const TREND = {
+  on_track: { label: 'On track', tone: 'success' },
+  almost: { label: 'Almost there', tone: 'success' },
+  needs_practice: { label: 'Needs practice', tone: 'warning' },
+  achieved: { label: 'Achieved', tone: 'info' },
+};
+// No trend yet (null): show no label rather than guess "On track" for the parent.
+const trendOf = (goal) => (goal.status === 'Achieved' ? 'achieved' : goal.trend ?? null);
+
+function updatedWhen(iso) {
+  const n = daysFromToday(iso);
+  if (n === 0) return 'today';
+  if (n === -1) return 'yesterday';
+  return shortDate(iso);
+}
+
+function GoalCard({ goal: g }) {
+  const trend = trendOf(g);
+  const pill = TREND[trend];
+  const achieved = trend === 'achieved';
+
+  return (
+    <li className="gl-card">
+      <div className="gl-card__top">
+        <h3>{g.description}</h3>
+        {pill && <span className={`pill pill--${pill.tone}`}>{pill.label}</span>}
+      </div>
+
+      <div
+        className="gl-progress"
+        role="progressbar"
+        aria-label={`Progress: ${g.description}`}
+        aria-valuenow={g.progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span className="gl-progress__track">
+          <span className={`gl-progress__fill ${achieved ? 'gl-progress__fill--done' : ''}`} style={{ width: `${g.progress}%` }} />
+        </span>
+        <span className={`gl-progress__pct ${achieved ? 'gl-progress__pct--done' : ''}`}>{g.progress}%</span>
+      </div>
+
+      <div className="gl-card__meta">
+        <span>
+          <CalendarDayIcon size={13} />
+          {achieved ? `Achieved ${shortDate(g.achievedOn ?? g.updatedOn)}` : `Target ${shortDate(g.targetDate)}`}
+        </span>
+        {g.updatedOn && (
+          <span>
+            <ClockIcon size={13} /> Updated {updatedWhen(g.updatedOn)}
+            {g.updatedByName ? ` by ${firstName(g.updatedByName)}` : ''}
+          </span>
+        )}
+      </div>
+
+      {g.homeTip && !achieved && (
+        <p className="cg-note cg-note--tone gl-tip">
+          <LightbulbIcon size={16} />
+          <span><strong>How you can help:</strong> {g.homeTip}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+export default function GoalsTab({ child }) {
+  const { user } = useAuth();
+  const { centre } = child;
+  const { status, data, error, reload } = useAsync(() => getChildGoals(user, child.id), [user, child.id]);
+  const goals = data?.items ?? [];
+
+  // One group per therapy, in the order of the child's therapies.
+  const order = [...new Set([...child.therapies, ...goals.map((g) => g.therapy)])];
+  const groups = order
+    .map((therapy) => ({ therapy, goals: goals.filter((g) => g.therapy === therapy) }))
+    .filter((group) => group.goals.length > 0);
+
+  const count = (...trends) => goals.filter((g) => trends.includes(trendOf(g))).length;
+  const summary = data?.summary ?? {
+    total: goals.length, onTrack: count('on_track', 'almost'), needsPractice: count('needs_practice'), achieved: count('achieved'),
+  };
+
+  return (
+    <>
+      <div className="mc-main">
+        {!data && status === 'loading' && <Loading label="Loading goals…" />}
+        {!data && status === 'error' && <LoadError error={error} onRetry={reload} />}
+        {data && goals.length === 0 && (
+          <EmptyState icon={TargetIcon} title="No goals yet">
+            Goals are agreed with you at the first review after the assessment. They will show up here.
+          </EmptyState>
+        )}
+        {goals.length > 0 && (
+          <>
+            <p className="cg-note cg-note--info">
+              <InfoIcon size={16} />
+              <span>Goals are set with you at each review. Therapists update progress after sessions, so you always see the latest.</span>
+            </p>
+            {groups.map((group) => {
+              const therapist = group.goals.find((g) => g.updatedByName)?.updatedByName;
+              return (
+                <section key={group.therapy} className={`gl-group ${toneClass(group.therapy)}`}>
+                  <h2 className="gl-group__head">
+                    <span className="gl-group__dot" aria-hidden="true" />
+                    {therapyName(group.therapy)}
+                    {therapist && <span className="gl-group__who">· {therapist}</span>}
+                  </h2>
+                  <ul className="gl-list">
+                    {group.goals.map((g) => <GoalCard key={g.id} goal={g} />)}
+                  </ul>
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      <aside className="mc-rail" aria-label="Summary">
+        {goals.length > 0 && (
+          <section className="cg-card">
+            <h2 className="cg-card__title">{summary.total} goals for {firstName(child.name)}</h2>
+            <div className="mc-stats mc-stats--3">
+              <div className="mc-stat mc-stat--success"><strong>{summary.onTrack}</strong><span>On track</span></div>
+              <div className="mc-stat mc-stat--warning"><strong>{summary.needsPractice}</strong><span>Needs practice</span></div>
+              <div className="mc-stat mc-stat--info"><strong>{summary.achieved}</strong><span>Achieved</span></div>
+            </div>
+          </section>
+        )}
+        <NextReviewCard review={child.nextReview} />
+        <ContactCard centre={centre} question="Question about a goal?" />
+      </aside>
+    </>
+  );
+}

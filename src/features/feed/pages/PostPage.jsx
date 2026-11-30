@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import { getPost, togglePostFlag } from '@/shared/api/dataService';
@@ -8,7 +8,7 @@ import {
   ArrowLeftIcon, BookmarkIcon, CheckIcon, CommentIcon, FileIcon, HeartIcon, InfoIcon, MapPinIcon, ShareIcon, ThanksIcon,
 } from '@/shared/components/icons';
 import { clockTime, dayDate, dayOfMonth, daysFromToday, monthAbbr } from '@/shared/lib/dateLabels';
-import { renderRichText } from '@/shared/lib/richText';
+import { renderRichText, richTextToPlain } from '@/shared/lib/richText';
 import { FEED_PATH, postAuthor, postType, readingTime } from '../lib/posts';
 import PostImage from '../components/PostImage';
 import VideoPlayer from '../components/VideoPlayer';
@@ -62,6 +62,32 @@ function Body({ blocks }) {
   });
 }
 
+/**
+ * Body written in the staff editor: schema-only HTML from TipTap, unsafe links removed (see richText.js).
+ * TipTap throws on anything outside this app's schema (say the staff editor gains a format first,
+ * or the stored document is damaged). Then the parent still gets the words, as plain paragraphs.
+ */
+function RichBody({ doc }) {
+  const html = useMemo(() => {
+    try {
+      return renderRichText(doc);
+    } catch (err) {
+      console.error('Post body could not be rendered; showing plain text.', err);
+      return null;
+    }
+  }, [doc]);
+
+  if (html === null) {
+    const paragraphs = richTextToPlain(doc).split('\n').filter((p) => p.trim());
+    return (
+      <div className="pp-body">
+        {paragraphs.map((p, i) => <p key={i} className="pp-body__p">{p}</p>)}
+      </div>
+    );
+  }
+  return <div className="pp-body pp-rich" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
 /** One post: article, video, tip, event, notice or parent story, with reactions and comments. */
 export default function PostPage() {
   const { user } = useAuth();
@@ -110,8 +136,7 @@ export default function PostPage() {
     if (busy.current.has(flag)) return;
     busy.current.add(flag);
     try {
-      const patch = await togglePostFlag(user, post, flag);
-      setData((p) => (p ? { ...p, ...patch } : p));
+      setData(await togglePostFlag(user, post, flag));
     } catch (err) {
       setShareNote(err.message);
     } finally {
@@ -177,8 +202,7 @@ export default function PostPage() {
       {post.type === 'event' && post.event && <EventBox post={post} onToggle={toggle} />}
 
       {post.bodyDoc ? (
-        // Written in the staff editor: schema-only HTML from TipTap, unsafe links removed (see richText.js).
-        <div className="pp-body pp-rich" dangerouslySetInnerHTML={{ __html: renderRichText(post.bodyDoc) }} />
+        <RichBody doc={post.bodyDoc} />
       ) : (
         <div className="pp-body"><Body blocks={post.body ?? []} /></div>
       )}

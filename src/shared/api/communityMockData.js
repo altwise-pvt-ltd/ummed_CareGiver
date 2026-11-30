@@ -183,9 +183,10 @@ export const likedComments = { p1: new Set(['cm1']) };
 
 /*
  * Notifications for each parent. kind decides the icon:
- * session_report | reply | notice | child_report | article | event | fee | story
+ * session_report | reply | notice | child_report | article | event | fee | story | home_program
  */
 export const notifications = [
+  { id: 'n9', caregiverId: 'p1', kind: 'home_program', therapy: 'speech', title: "Kavita updated Aarav's home program", text: 'New steps for "Use 2-word phrases to ask for things".', at: atDay(-2, '10:00'), read: false, link: '/my-child/home-program?child=c10', action: 'See home program' },
   { id: 'n1', caregiverId: 'p1', kind: 'reply', title: 'Kavita Rao replied to your comment', text: '"Yes! Try the waiting game with bath toys, and read one short book together at bedtime."', at: hoursAgo(4), read: false, link: '/feed/p1#comments' },
   { id: 'n2', caregiverId: 'p1', kind: 'notice', title: `Centre closed on ${closureLabel}`, text: 'All sessions that day are moved. Your therapist will share a new time.', at: hoursAgo(6), read: false, link: '/feed/p6' },
   { id: 'n3', caregiverId: 'p1', kind: 'session_report', therapy: 'speech', title: 'New session report from Speech Therapy', text: "Kavita Rao added notes and a home activity for Aarav's session.", at: atDay(-1, '11:40'), read: false, link: '/my-child?child=c10', action: 'View report' },

@@ -4,7 +4,7 @@
 // branch staff member's own branch (see linkMockRecords), so staff and parent demos line up. Dates are relative to today, so "Coming up" and
 // "Due soon" always look current.
 import { assessments, children, fees, goals, reports, sessions, users } from '@/shared/api/mockData';
-import { dayOffset, monthStart } from '@/shared/api/mockDates';
+import { atDay, dayOffset, monthStart } from '@/shared/api/mockDates';
 
 const monthName = (months) => monthStart(months).toLocaleDateString('en-IN', { month: 'long' });
 const monthShort = (months) => monthStart(months).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
@@ -96,13 +96,49 @@ UPCOMING.forEach(([offset, therapy], i) => {
 });
 
 // `trend` is what parents see: on_track | almost | needs_practice | achieved. Staff pages ignore it.
+// `practiceAt`: Session (worked on at the centre) or Home (the home program). A Home goal has one
+// instructions box and a target of N times per Week | Month | Quarter (goals spec §3.2).
 goals.push(
-  { id: 'g101', childId: 'c10', therapy: 'speech', description: 'Use 2-word phrases to ask for things', targetDate: dayOffset(44), progress: 60, status: 'Active', trend: 'on_track', updatedOn: dayOffset(-1), updatedBy: 'u13', homeTip: 'At snack time, hold up two choices and wait for "more juice" or "want apple".' },
-  { id: 'g102', childId: 'c10', therapy: 'speech', description: 'Name 20 everyday objects', targetDate: dayOffset(13), progress: 85, status: 'Active', trend: 'almost', updatedOn: dayOffset(-8), updatedBy: 'u13', homeTip: 'Point to things on a walk and pause, so Aarav can name them first.' },
-  { id: 'g103', childId: 'c10', therapy: 'ot', description: 'Hold a crayon with a tripod grasp', targetDate: dayOffset(75), progress: 40, status: 'Active', trend: 'needs_practice', updatedOn: dayOffset(-3), updatedBy: 'u14', homeTip: 'Short drawing time daily: use chunky crayons and broken pieces.' },
-  { id: 'g104', childId: 'c10', therapy: 'ot', description: 'Stay calm during messy play for 5 minutes', targetDate: dayOffset(-10), progress: 100, status: 'Achieved', trend: 'achieved', achievedOn: dayOffset(-18), updatedOn: dayOffset(-18), updatedBy: 'u14', homeTip: '' },
-  { id: 'g105', childId: 'c10', therapy: 'special_educator', description: 'Sit and listen to a short story for 5 minutes', targetDate: dayOffset(59), progress: 50, status: 'Active', trend: 'on_track', updatedOn: dayOffset(-5), updatedBy: 'u15', homeTip: 'Read one picture book at bedtime; let him turn the pages.' },
+  {
+    id: 'g101', childId: 'c10', therapy: 'speech', description: 'Use 2-word phrases to ask for things', targetDate: dayOffset(44), progress: 66, status: 'Active', trend: 'on_track', startDate: dayOffset(-60), updatedOn: dayOffset(-1), updatedBy: 'u13',
+    practiceAt: 'Home', homeTarget: { count: 5, period: 'Week' }, homeChangedAt: atDay(-2, '10:00'),
+    homeInstructions: 'At snack time, hold up two snacks Aarav likes.\nWait 5 seconds and look at him.\nGive the snack when he says two words, like "want apple" or "more juice".\nIf he points instead, say the two words for him and wait again.',
+  },
+  { id: 'g102', childId: 'c10', therapy: 'speech', description: 'Name 20 everyday objects', targetDate: dayOffset(13), progress: 66, status: 'Active', trend: 'almost', startDate: dayOffset(-60), updatedOn: dayOffset(-8), updatedBy: 'u13', practiceAt: 'Session' },
+  {
+    id: 'g103', childId: 'c10', therapy: 'ot', description: 'Hold a crayon with a tripod grasp', targetDate: dayOffset(75), progress: 33, status: 'Active', trend: 'needs_practice', startDate: dayOffset(-45), updatedOn: dayOffset(-3), updatedBy: 'u14',
+    practiceAt: 'Home', homeTarget: { count: 12, period: 'Month' }, homeChangedAt: atDay(-30, '16:30'),
+    homeInstructions: 'Give him short, chunky crayons or broken pieces, so his fingers have to pinch.\nDraw together for 5 to 10 minutes: circles, lines, or colouring a big picture.\nGently move his fingers back into a pinch if he makes a fist.',
+  },
+  {
+    id: 'g104', childId: 'c10', therapy: 'ot', description: 'Stay calm during messy play for 5 minutes', targetDate: dayOffset(-10), progress: 100, status: 'Achieved', trend: 'achieved', achievedOn: dayOffset(-18), startDate: dayOffset(-120), updatedOn: dayOffset(-18), updatedBy: 'u14',
+    practiceAt: 'Home', homeTarget: { count: 3, period: 'Week' }, homeChangedAt: atDay(-90, '16:30'),
+    homeInstructions: 'Let him help knead dough or mix rice with his hands for a few minutes.',
+  },
+  {
+    id: 'g105', childId: 'c10', therapy: 'special_educator', description: 'Sit and listen to a short story for 5 minutes', targetDate: dayOffset(59), progress: 33, status: 'Active', trend: 'on_track', startDate: dayOffset(-40), updatedOn: dayOffset(-5), updatedBy: 'u15',
+    practiceAt: 'Home', homeTarget: { count: 3, period: 'Week' }, homeChangedAt: atDay(-12, '11:30'),
+    homeInstructions: 'Read one picture book at bedtime. Let him turn the pages and point to the pictures.',
+  },
+  // On hold: hidden from the parent's Goals tab and home program. Its old practice log is kept.
+  {
+    id: 'g106', childId: 'c10', therapy: 'speech', description: 'Answer simple "what" questions', targetDate: dayOffset(90), progress: 0, status: 'On hold', startDate: dayOffset(-30), updatedOn: dayOffset(-6), updatedBy: 'u13',
+    practiceAt: 'Home', homeTarget: { count: 2, period: 'Week' }, homeChangedAt: atDay(-30, '10:00'),
+    homeInstructions: 'Ask "what is this?" about one toy at play time and wait for an answer.',
+  },
 );
+
+// Practice the demo parent logged for Home goals (home program spec §3). One per goal per day.
+const LOGGED = [
+  ['g101', -1, 'easy', null], ['g101', -2, 'hard', 'He was tired after school.'], ['g101', -4, 'tried', null],
+  ['g101', -7, 'easy', 'Said "more juice" on his own!'], ['g101', -8, 'easy', null], ['g101', -10, 'tried', null], ['g101', -14, 'easy', null],
+  ['g103', -2, 'tried', null], ['g103', -5, 'hard', 'Kept going back to a fist grip.'], ['g103', -9, 'tried', null], ['g103', -20, 'easy', null],
+  ['g105', -3, 'easy', 'Listened to the whole book.'], ['g105', -9, null, null],
+  ['g106', -20, 'tried', null],
+];
+export const homePracticeLogs = LOGGED.map(([goalId, offset, result, note]) => ({
+  goalId, childId: 'c10', date: dayOffset(offset), result, note, caregiverId: 'p1', updatedAt: atDay(offset, '19:30'),
+}));
 
 fees.push(
   { id: 'f101', childId: 'c10', description: `${monthName(0)} therapy package`, detail: `3 therapies · ${monthShort(0)}`, amount: 4500, dueDate: dayOffset(5), status: 'Pending', paidOn: null, receiptNo: null },

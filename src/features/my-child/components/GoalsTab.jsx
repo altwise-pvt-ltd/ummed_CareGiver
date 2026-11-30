@@ -1,10 +1,12 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import { getChildGoals } from '@/shared/api/dataService';
 import { useAsync } from '@/shared/hooks/useAsync';
 import { EmptyState, LoadError, Loading } from '@/shared/components';
-import { CalendarDayIcon, ClockIcon, InfoIcon, LightbulbIcon, TargetIcon } from '@/shared/components/icons';
+import { CalendarDayIcon, ChevronRightIcon, ClockIcon, HomeIcon, InfoIcon, TargetIcon } from '@/shared/components/icons';
 import { daysFromToday, shortDate } from '@/shared/lib/dateLabels';
 import { firstName, therapyName, toneClass } from '@/shared/lib/therapy';
+import { MY_CHILD_PATH } from '../paths';
 import { ContactCard, NextReviewCard } from './RailCards';
 
 // What the parent sees for each goal's progress.
@@ -24,30 +26,44 @@ function updatedWhen(iso) {
   return shortDate(iso);
 }
 
-function GoalCard({ goal: g }) {
+// Progress as a whole 0–100. The API always sends one; anything missing or out of range is drawn
+// safely instead of breaking the bar (an achieved goal is full).
+function percentOf(goal, achieved) {
+  const n = Number(goal.progress);
+  if (!Number.isFinite(n)) return achieved ? 100 : 0;
+  return Math.round(Math.min(100, Math.max(0, n)));
+}
+
+function GoalCard({ goal: g, childId }) {
   const trend = trendOf(g);
   const pill = TREND[trend];
   const achieved = trend === 'achieved';
+  const progress = percentOf(g, achieved);
+  // A goal the family practises at home (C4 practiceAt). Achieved ones have left the home program.
+  const atHome = g.practiceAt === 'Home' && !achieved;
 
   return (
     <li className="gl-card">
       <div className="gl-card__top">
         <h3>{g.description}</h3>
-        {pill && <span className={`pill pill--${pill.tone}`}>{pill.label}</span>}
+        <span className="hp-pills">
+          {atHome && <span className="pill pill--tone"><HomeIcon size={12} /> At home</span>}
+          {pill && <span className={`pill pill--${pill.tone}`}>{pill.label}</span>}
+        </span>
       </div>
 
       <div
         className="gl-progress"
         role="progressbar"
         aria-label={`Progress: ${g.description}`}
-        aria-valuenow={g.progress}
+        aria-valuenow={progress}
         aria-valuemin={0}
         aria-valuemax={100}
       >
         <span className="gl-progress__track">
-          <span className={`gl-progress__fill ${achieved ? 'gl-progress__fill--done' : ''}`} style={{ width: `${g.progress}%` }} />
+          <span className={`gl-progress__fill ${achieved ? 'gl-progress__fill--done' : ''}`} style={{ width: `${progress}%` }} />
         </span>
-        <span className={`gl-progress__pct ${achieved ? 'gl-progress__pct--done' : ''}`}>{g.progress}%</span>
+        <span className={`gl-progress__pct ${achieved ? 'gl-progress__pct--done' : ''}`}>{progress}%</span>
       </div>
 
       <div className="gl-card__meta">
@@ -63,11 +79,10 @@ function GoalCard({ goal: g }) {
         )}
       </div>
 
-      {g.homeTip && !achieved && (
-        <p className="cg-note cg-note--tone gl-tip">
-          <LightbulbIcon size={16} />
-          <span><strong>How you can help:</strong> {g.homeTip}</span>
-        </p>
+      {atHome && (
+        <Link className="gl-home" to={`${MY_CHILD_PATH}/home-program?child=${childId}`}>
+          <HomeIcon size={15} /> See the steps and log practice in the home program <ChevronRightIcon size={15} />
+        </Link>
       )}
     </li>
   );
@@ -116,7 +131,7 @@ export default function GoalsTab({ child }) {
                     {therapist && <span className="gl-group__who">· {therapist}</span>}
                   </h2>
                   <ul className="gl-list">
-                    {group.goals.map((g) => <GoalCard key={g.id} goal={g} />)}
+                    {group.goals.map((g) => <GoalCard key={g.id} goal={g} childId={child.id} />)}
                   </ul>
                 </section>
               );

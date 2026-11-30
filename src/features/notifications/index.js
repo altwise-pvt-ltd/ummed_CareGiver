@@ -1,2 +1,2 @@
 export { default as NotificationsPage } from './pages/NotificationsPage';
-export { useNotificationStore, useUnreadCount } from './notificationStore';
+export { BADGE_REFRESH_MS, useNotificationStore, useUnreadCount } from './notificationStore';

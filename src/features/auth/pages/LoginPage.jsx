@@ -51,6 +51,9 @@ function Message({ problem }) {
   );
 }
 
+// Seconds left before a new code can be asked for, as "0:30" or "1:30".
+const countdown = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 function SubmitButton({ busy, busyLabel, children, ...props }) {
   return (
     <button type="submit" className="pl-submit" disabled={busy || props.disabled} {...props}>
@@ -147,6 +150,7 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const [wait, setWait] = useState(resendAfter);
+  const [resending, setResending] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -175,7 +179,10 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
     if (value.length === OTP_LENGTH && !busy) verify(value);
   };
 
+  // One request at a time: a double tap must not send two SMS codes.
   const resend = async () => {
+    if (resending) return;
+    setResending(true);
     setProblem(null);
     try {
       const res = await sendCode(mobile);
@@ -185,6 +192,8 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
       inputRef.current?.focus();
     } catch (err) {
       setProblem(problemOf(err, 'send'));
+    } finally {
+      setResending(false);
     }
   };
 
@@ -241,9 +250,11 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
       <p className="pl-resend">
         Didn&apos;t get it?{' '}
         {wait > 0 ? (
-          <span>Resend in 0:{String(wait).padStart(2, '0')}</span>
+          <span>Resend in {countdown(wait)}</span>
         ) : (
-          <button type="button" className="pl-link" onClick={resend}>Resend code</button>
+          <button type="button" className="pl-link" onClick={resend} disabled={resending}>
+            {resending ? 'Sending…' : 'Resend code'}
+          </button>
         )}
       </p>
     </form>

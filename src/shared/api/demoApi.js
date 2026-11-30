@@ -1,10 +1,13 @@
 import { ApiError } from '@/shared/api/client';
 import * as db from '@/shared/api/mockData';
-import { centreClosures, feePlan } from '@/shared/api/caregiverMockData'; // also adds the demo family to db
+import { centreClosures, feePlan, homePracticeLogs } from '@/shared/api/caregiverMockData'; // also adds the demo family to db
 import * as community from '@/shared/api/communityMockData';
 import { ROLE_LABELS } from '@/shared/constants/roles';
 import { today } from '@/shared/lib/format';
 import { sessionEnd } from '@/shared/lib/sessions';
+import {
+  LOG_WINDOW_DAYS, MAX_WEEKS_BACK, addDays, canLogOn, periodRange, weekStart,
+} from '@/shared/lib/practice';
 
 // The demo parent (dev builds only, see authStore) has no token, so their pages read mock data.
 // Each function answers like the matching caregiverApi call: same JSON shapes, same 404 / 409
@@ -62,6 +65,34 @@ export function demoApiFor(user) {
   const isDue = (f) => feeStatus(f) !== 'Paid';
   const feeYear = (f) => Number((f.paidOn ?? f.dueDate).slice(0, 4));
 
+  // ---------- Home program (home program spec) ----------
+  // A goal is in the home program when it is practised at home and Active (goals spec §4.4).
+  const practiceAt = (g) => g.practiceAt ?? 'Session';
+  const homeGoals = (childId) =>
+    db.goals.filter((g) => g.childId === childId && practiceAt(g) === 'Home' && (g.status ?? 'Active') === 'Active');
+  const logsOf = (goalId) => homePracticeLogs.filter((l) => l.goalId === goalId);
+  const doneIn = (goalId, { start, end }) => logsOf(goalId).filter((l) => l.date >= start && l.date <= end).length;
+  const logDto = (l) => ({ date: l.date, result: l.result ?? null, note: l.note ?? null });
+  // The period shown for a goal: the one holding today in the current week, else the week's last day.
+  const progressFor = (g, week) => {
+    const range = periodRange(week.start === weekStart(today()) ? today() : week.end, g.homeTarget.period);
+    return { ...range, done: doneIn(g.id, range) };
+  };
+  // A goal of this parent's child, for logging. Not linked or not found: 404; left the program: 409.
+  const loggableGoal = (goalId) => {
+    const g = db.goals.find((x) => x.id === String(goalId));
+    if (!g || !myChildren().some((c) => c.id === g.childId)) throw notFound();
+    if (!homeGoals(g.childId).includes(g)) {
+      throw conflict('GOAL_NOT_IN_HOME_PROGRAM', 'This goal is no longer in your home program.');
+    }
+    return g;
+  };
+  const checkLogDate = (g, date) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !canLogOn(date, g.startDate)) {
+      throw badRequest(`You can log practice for today and the last ${LOG_WINDOW_DAYS} days.`);
+    }
+  };
+
   const goalSummary = (goals) => ({
     total: goals.length,
     onTrack: goals.filter((g) => g.status !== 'Achieved' && (g.trend === 'on_track' || g.trend === 'almost')).length,
@@ -92,11 +123,18 @@ export function demoApiFor(user) {
           ? { totalAmount: due.reduce((sum, f) => sum + f.amount, 0), earliestDueDate: due.map((f) => f.dueDate).sort()[0], count: due.length }
           : null,
         goals: goalSummary(visibleGoals(c.id)),
+        homePractice: homeGoals(c.id).length
+          ? {
+            goals: homeGoals(c.id).length,
+            onTarget: homeGoals(c.id).filter((g) => doneIn(g.id, periodRange(today(), g.homeTarget.period)) >= g.homeTarget.count).length,
+          }
+          : null,
       },
       counts: {
         sessionReports: sessionReports(c.id).length,
         childReports: sharedReports(c.id).length,
         goals: visibleGoals(c.id).length,
+        homeGoals: homeGoals(c.id).length,
       },
     };
   };
@@ -193,7 +231,7 @@ export function demoApiFor(user) {
     articles: ['article', 'video'], tips: ['tip'], events: ['event'], notices: ['notice'], stories: ['story'],
   };
   const NOTIFICATION_GROUPS = {
-    child: ['session_report', 'child_report', 'fee'],
+    child: ['session_report', 'child_report', 'fee', 'home_program'],
     community: ['reply', 'article', 'story', 'event'],
     notices: ['notice'],
   };
@@ -281,11 +319,83 @@ export function demoApiFor(user) {
               achievedOn: achieved ? g.achievedOn ?? g.updatedOn ?? null : null,
               updatedOn: g.updatedOn ?? null,
               updatedByName: staffName(g.updatedBy),
-              homeTip: g.homeTip ?? null,
+              practiceAt: practiceAt(g),
             };
           }),
         summary: goalSummary(goals),
       };
+    },
+
+    // H1. One week of the home program, grouped by therapy.
+    homeProgram: async (childId, week) => {
+      const c = myChild(childId);
+      const now = today();
+      const start = weekStart(week || now);
+      if (start > weekStart(now) || start < addDays(weekStart(now), -7 * MAX_WEEKS_BACK)) {
+        throw badRequest(`Pick a week from the last ${MAX_WEEKS_BACK} weeks.`);
+      }
+      const range = { start, end: addDays(start, 6), today: now };
+      const goals = homeGoals(c.id);
+      const order = [...new Set([...c.therapies, ...goals.map((g) => g.therapy)])];
+      return {
+        week: range,
+        therapies: order
+          .map((therapy) => {
+            const mine = goals
+              .filter((g) => g.therapy === therapy)
+              .sort((a, b) => (b.updatedOn ?? '').localeCompare(a.updatedOn ?? ''));
+            if (!mine.length) return null;
+            const therapistId = db.sessions.find((s) => s.childId === c.id && s.therapy === therapy)?.therapistId;
+            return {
+              therapy,
+              therapistName: staffName(therapistId),
+              goals: mine.map((g) => {
+                const logFrom = [addDays(now, -LOG_WINDOW_DAYS), g.startDate].filter(Boolean).sort().at(-1);
+                return {
+                  goalId: g.id,
+                  description: g.description,
+                  instructions: g.homeInstructions,
+                  changedAt: g.homeChangedAt ?? null,
+                  target: g.homeTarget,
+                  progress: progressFor(g, range),
+                  logFrom,
+                  canLog: logFrom <= range.end && now >= range.start,
+                  logs: logsOf(g.id)
+                    .filter((l) => l.date >= range.start && l.date <= range.end)
+                    .sort((a, b) => a.date.localeCompare(b.date))
+                    .map(logDto),
+                };
+              }),
+            };
+          })
+          .filter(Boolean),
+      };
+    },
+
+    // H2. Add or change the log for one day (upsert; the real API answers 201 or 200 with this body).
+    logPractice: async (goalId, date, { result = null, note = null } = {}) => {
+      const g = loggableGoal(goalId);
+      checkLogDate(g, date);
+      if (![null, 'easy', 'tried', 'hard'].includes(result ?? null)) throw badRequest('Choose easy, tried or hard.');
+      const text = typeof note === 'string' ? note.trim() : '';
+      if (text.length > 300) throw badRequest('Notes can be up to 300 characters.');
+      let log = homePracticeLogs.find((l) => l.goalId === g.id && l.date === date);
+      if (!log) {
+        log = { goalId: g.id, childId: g.childId, date };
+        homePracticeLogs.push(log);
+      }
+      Object.assign(log, { result: result ?? null, note: text || null, caregiverId: user.id, updatedAt: new Date().toISOString() });
+      const range = periodRange(date, g.homeTarget.period);
+      return { log: logDto(log), progress: { ...range, done: doneIn(g.id, range) } };
+    },
+
+    // H3. Remove the log for one day. 404 when there is none.
+    removePractice: async (goalId, date) => {
+      const g = loggableGoal(goalId);
+      checkLogDate(g, date);
+      const index = homePracticeLogs.findIndex((l) => l.goalId === g.id && l.date === date);
+      if (index < 0) throw notFound();
+      homePracticeLogs.splice(index, 1);
     },
 
     fees: async (childId, year) => {

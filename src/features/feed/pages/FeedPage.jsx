@@ -60,13 +60,13 @@ export default function FeedPage() {
     busy.current.add(key);
     setNote('');
     try {
-      const patch = await togglePostFlag(user, post, flag);
-      const apply = (p) => (p.id === post.id ? { ...p, ...patch } : p);
+      const apply = await togglePostFlag(user, post, flag);
       feed.update(apply);
       feed.updateLast((last) => ({
         ...last,
-        featured: last.featured && apply(last.featured),
-        hasSaved: last.hasSaved || (flag === 'saved' && patch.mine.saved),
+        featured: apply(last.featured),
+        // Saving a post shows the Saved chip; un-saving keeps it for this visit.
+        hasSaved: last.hasSaved || (flag === 'saved' && !post.mine.saved),
       }));
     } catch (err) {
       setNote(err.message);

@@ -7,6 +7,7 @@ export default function MyChildTabs({ search, counts }) {
     { to: '', label: `Session reports · ${counts.sessions}` },
     { to: 'reports', label: `Child reports · ${counts.reports}` },
     { to: 'goals', label: `Goals · ${counts.goals}` },
+    { to: 'home-program', label: `Home program · ${counts.homeGoals}` },
     { to: 'fees', label: 'Fees', dot: counts.feeDue },
   ];
 

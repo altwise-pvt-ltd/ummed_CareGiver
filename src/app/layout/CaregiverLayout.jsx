@@ -5,8 +5,9 @@ import { useAuth } from '@/shared/auth/useAuth';
 import { ROLE_LABELS } from '@/shared/constants/roles';
 import { SEARCH_MAX_LENGTH } from '@/shared/constants/features';
 import { initials } from '@/shared/lib/format';
+import { ErrorBoundary } from '@/shared/components';
 import { ChevronDownIcon, LogoutIcon, SearchIcon, XIcon } from '@/shared/components/icons';
-import { useNotificationStore, useUnreadCount } from '@/features/notifications';
+import { BADGE_REFRESH_MS, useNotificationStore, useUnreadCount } from '@/features/notifications';
 import { NAV } from './nav';
 import './caregiver.css';
 
@@ -115,8 +116,18 @@ export default function CaregiverLayout() {
   const unread = useUnreadCount();
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // Unread badge: read now, when the parent comes back to the tab, and every few minutes while it's on screen.
   useEffect(() => {
     loadNotifications(user);
+    const refresh = () => {
+      if (document.visibilityState === 'visible') loadNotifications(user);
+    };
+    const timer = setInterval(refresh, BADGE_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [user, loadNotifications]);
 
   // Each page starts at the top, like a normal page load.
@@ -167,7 +178,10 @@ export default function CaregiverLayout() {
       </header>
 
       <main className="cg-main">
-        <Outlet />
+        {/* A page that fails to draw shows a message here; the nav stays, and moving to another page retries. */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <nav className="cg-tabbar" aria-label="Main">

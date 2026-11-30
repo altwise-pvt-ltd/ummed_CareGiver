@@ -26,6 +26,12 @@ export const caregiverApi = {
   comingUp: (childId, days = 7) => api.get(`${child(childId)}/coming-up${qs({ days })}`),
   /** C4 `{ items, summary }`. On-hold and stopped goals are left out by the API. */
   goals: (childId) => api.get(`${child(childId)}/goals`),
+  /** H1 `{ week, therapies: [{ therapy, therapistName, goals }] }`. `week` is any date in the week. */
+  homeProgram: (childId, week) => api.get(`${child(childId)}/home-program${qs({ week })}`),
+  /** H2 201 / 200 `{ log, progress }`. 409 GOAL_NOT_IN_HOME_PROGRAM when the goal has left the program. */
+  logPractice: (goalId, date, body) => api.put(`/api/caregiver/goals/${id(goalId)}/practice/${id(date)}`, body),
+  /** H3 204. 404 when there is no log for that day. */
+  removePractice: (goalId, date) => api.delete(`/api/caregiver/goals/${id(goalId)}/practice/${id(date)}`),
   /** C5 `{ year, availableYears, due, yearTotals, monthlyPackagePerTherapy, items }`. */
   fees: (childId, year) => api.get(`${child(childId)}/fees${qs({ year })}`),
   /** C6 `{ items }`: reports shared with the family, latest version of each. */

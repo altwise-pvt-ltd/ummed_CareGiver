@@ -10,11 +10,11 @@ export const formatDate = (iso) =>
     ? new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : '—';
 
-// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
-export const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+// Local calendar date of a Date as YYYY-MM-DD (toISOString would give the UTC date).
+export const toLocalDate = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+export const today = () => toLocalDate(new Date());
 
 // "2019-05-01" -> "7 years 6 months". Empty if the date is missing, invalid or in the future.
 export function ageFromBirthDate(dob) {

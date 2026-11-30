@@ -7,7 +7,7 @@ import {
   BanknoteIcon, BuildingIcon, CheckIcon, CreditCardIcon, FileIcon, QrCodeIcon, RupeeIcon,
 } from '@/shared/components/icons';
 import { formatCurrency } from '@/shared/lib/format';
-import { dayDate, daysFromToday, shortDate } from '@/shared/lib/dateLabels';
+import { dayDate, shortDate } from '@/shared/lib/dateLabels';
 import { FEE_TONE, isFeeDue } from '../lib/fees';
 import { therapyShort } from '@/shared/lib/therapy';
 import { ContactCard } from './RailCards';
@@ -103,7 +103,7 @@ export default function FeesTab({ child }) {
                 </div>
                 {rows.map((f) => {
                   const open = isFeeDue(f);
-                  const late = open && (f.status === 'Overdue' || daysFromToday(f.dueDate) < 0);
+                  const late = f.status === 'Overdue'; // worked out by the server (business time zone)
                   return (
                     <div key={f.id} className={`fee-row ${open ? 'fee-row--due' : ''}`} role="row">
                       <span role="cell" className="fee-row__item">

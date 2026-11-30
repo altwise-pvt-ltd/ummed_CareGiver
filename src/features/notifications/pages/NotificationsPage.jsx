@@ -6,9 +6,9 @@ import { useMyChildren } from '@/shared/store/childrenStore';
 import { usePagedList } from '@/shared/hooks/usePagedList';
 import { Button, EmptyState, LoadError, Loading } from '@/shared/components';
 import {
-  BellIcon, CalendarDayIcon, CheckAllIcon, CommentIcon, FileIcon, HeartIcon, NewspaperIcon, PinIcon, RupeeIcon,
+  BellIcon, CalendarDayIcon, CheckAllIcon, CommentIcon, FileIcon, HeartIcon, HomeIcon, NewspaperIcon, PinIcon, RupeeIcon,
 } from '@/shared/components/icons';
-import { daysFromToday, shortStamp } from '@/shared/lib/dateLabels';
+import { daysFromToday, localDay, shortStamp } from '@/shared/lib/dateLabels';
 import { firstName, toneClass } from '@/shared/lib/therapy';
 import { useNotificationStore } from '../notificationStore';
 import '../notifications.css';
@@ -19,6 +19,7 @@ const PAGE_SIZE = 20;
 const KINDS = {
   session_report: { icon: FileIcon },
   child_report: { icon: FileIcon, tone: 'tone--speech' },
+  home_program: { icon: HomeIcon, tone: 'tone--speech' },
   fee: { icon: RupeeIcon, tone: 'tone--notice' },
   reply: { icon: CommentIcon, tone: 'tone--speech' },
   article: { icon: NewspaperIcon, tone: 'tone--special_educator' },
@@ -29,7 +30,7 @@ const KINDS = {
 const kindOf = (n) => KINDS[n.kind] ?? { icon: BellIcon, tone: 'tone--speech' };
 
 const sections = (items) => {
-  const day = (n) => daysFromToday(n.at.slice(0, 10));
+  const day = (n) => daysFromToday(localDay(n.at));
   return [
     { title: 'Today', items: items.filter((n) => day(n) >= 0) },
     { title: 'This week', items: items.filter((n) => day(n) < 0 && day(n) > -7) },

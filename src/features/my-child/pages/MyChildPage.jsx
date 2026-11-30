@@ -7,15 +7,16 @@ import MyChildTabs from '../components/MyChildTabs';
 import SessionReportsTab from '../components/SessionReportsTab';
 import ChildReportsTab from '../components/ChildReportsTab';
 import GoalsTab from '../components/GoalsTab';
+import HomeProgramTab from '../components/HomeProgramTab';
 import FeesTab from '../components/FeesTab';
 import { MY_CHILD_PATH } from '../paths';
 import '../myChild.css';
 
 // Title word under the child's name for each tab: "Aarav's reports", "Aarav's goals", ...
-const NOUN = { reports: 'reports', goals: 'goals', fees: 'fees' };
+const NOUN = { reports: 'reports', goals: 'goals', 'home-program': 'home program', fees: 'fees' };
 
 /**
- * My Child: session reports, child reports, goals and fees for one child.
+ * My Child: session reports, child reports, goals, home program and fees for one child.
  * A parent with several children switches with ?child=<id>; the first child is the default.
  */
 export default function MyChildPage() {
@@ -47,6 +48,7 @@ export default function MyChildPage() {
     sessions: child.counts.sessionReports,
     reports: child.counts.childReports,
     goals: child.counts.goals,
+    homeGoals: child.counts.homeGoals,
     feeDue: child.glance.feesDue?.count > 0,
   };
 
@@ -66,6 +68,7 @@ export default function MyChildPage() {
           <Route index element={<SessionReportsTab child={child} />} />
           <Route path="reports" element={<ChildReportsTab child={child} />} />
           <Route path="goals" element={<GoalsTab child={child} />} />
+          <Route path="home-program" element={<HomeProgramTab child={child} />} />
           <Route path="fees" element={<FeesTab child={child} />} />
           <Route path="*" element={<Navigate to={`${MY_CHILD_PATH}${search}`} replace />} />
         </Routes>

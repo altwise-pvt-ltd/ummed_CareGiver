@@ -1,5 +1,4 @@
 import { caregiverApi } from '@/shared/api/caregiverApi';
-import { demoApiFor } from '@/shared/api/demoApi';
 
 // Data for the signed-in parent. Pages only talk to this module.
 // A real parent reads the /api/caregiver endpoints (caregiverApi.js). The dev demo parent has no
@@ -8,7 +7,16 @@ import { demoApiFor } from '@/shared/api/demoApi';
 // URL params such as ?child=10), a cover URL plus alt text, and app links without "/caregiver".
 // The server enforces who may see what; these functions only shape and combine the answers.
 
-const source = (user) => (user?.isDemo ? demoApiFor(user) : caregiverApi);
+// The demo API is loaded on first use. Every call is async either way, so pages can't tell the
+// difference. Production builds replace import.meta.env.DEV with false, which drops this branch
+// and the mock data behind it from the bundle.
+const demoSource = (user) => new Proxy({}, {
+  get: (_, name) => async (...args) => {
+    const { demoApiFor } = await import('@/shared/api/demoApi');
+    return demoApiFor(user)[name](...args);
+  },
+});
+const source = (user) => (import.meta.env.DEV && user?.isDemo ? demoSource(user) : caregiverApi);
 const str = (value) => (value === null || value === undefined ? null : String(value));
 const isStatus = (err, status, code) => err?.status === status && (!code || err.details?.code === code);
 
@@ -27,7 +35,7 @@ const toChild = (c) => ({
   branchId: str(c.centre?.branchId),
   nextReview: c.nextReview ?? null,
   glance: c.glance ?? {},
-  counts: { sessionReports: 0, childReports: 0, goals: 0, ...c.counts },
+  counts: { sessionReports: 0, childReports: 0, goals: 0, homeGoals: 0, ...c.counts },
 });
 
 const toSession = (s) => ({ ...s, id: str(s.sessionId) });
@@ -87,6 +95,34 @@ export const getChildGoals = async (user, childId) => {
   return { items: (res?.items ?? []).map(toGoal), summary: res?.summary ?? null };
 };
 
+// ---------- Home program (H1-H3) ----------
+const toHomeGoal = (g) => ({ ...g, id: str(g.goalId), logs: g.logs ?? [] });
+
+/** One week of the home program (`week` = any date in it; default this week), grouped by therapy. */
+export const getHomeProgram = async (user, childId, week) => {
+  const res = await source(user).homeProgram(childId, week);
+  return {
+    week: res.week,
+    therapies: (res?.therapies ?? []).map((t) => ({ ...t, goals: (t.goals ?? []).map(toHomeGoal) })),
+  };
+};
+
+/** Logs practice for one day (adds or changes it). Returns `{ log, progress }` for that goal. */
+export const logPractice = (user, goalId, date, { result = null, note = null } = {}) =>
+  source(user).logPractice(goalId, date, { result, note: note?.trim() || null });
+
+/** Removes the log for one day. Already gone (404) counts as done. */
+export async function removePractice(user, goalId, date) {
+  try {
+    await source(user).removePractice(goalId, date);
+  } catch (err) {
+    if (!isStatus(err, 404)) throw err;
+  }
+}
+
+/** The goal was held, achieved, stopped or moved back to sessions after the page loaded. */
+export const isGoalLeftHomeProgram = (err) => isStatus(err, 409, 'GOAL_NOT_IN_HOME_PROGRAM');
+
 /** Fees for one year, plus everything still due (any year). */
 export const getChildFees = async (user, childId, year) => {
   const res = await source(user).fees(childId, year);
@@ -145,25 +181,33 @@ export const getPost = async (user, postId) => {
 
 /**
  * Turns one of the parent's own flags on a post on or off: helpful | thanks | saved | going.
- * Returns `{ reactions, mine }` to merge into the post.
+ * Returns an updater, `(post) => post`, for the post as it is on screen once the answer arrives.
+ * It only changes this flag and its count, so two taps on different flags at once can't undo each
+ * other, and it leaves any other post alone (the parent may have moved on to another post).
  */
 export async function togglePostFlag(user, post, flag) {
   const api = source(user);
   const on = !post.mine[flag];
+  const forThisPost = (fn) => (p) => (p && p.id === post.id ? fn(p) : p);
+  const withFlag = (p, count) => ({
+    ...p,
+    reactions: count === undefined || !(flag in p.reactions) ? p.reactions : { ...p.reactions, [flag]: count },
+    mine: { ...p.mine, [flag]: on },
+  });
+
   try {
     if (on) {
-      const res = await api.setReaction(post.id, flag);
-      return { reactions: { ...post.reactions, ...res?.reactions }, mine: { ...post.mine, ...res?.mine, [flag]: true } };
+      const res = await api.setReaction(post.id, flag); // 201 with the server's counts
+      return forThisPost((p) => withFlag(p, res?.reactions?.[flag]));
     }
     await api.removeReaction(post.id, flag); // 204, no body
   } catch (err) {
     // Already the way we asked (another tab, or a double tap): show it that way.
     const alreadyThere = on ? isStatus(err, 409, 'ALREADY_SET') : isStatus(err, 404);
     if (!alreadyThere) throw err;
-    return { reactions: post.reactions, mine: { ...post.mine, [flag]: on } };
+    return forThisPost((p) => withFlag(p));
   }
-  const reactions = flag in post.reactions ? { ...post.reactions, [flag]: Math.max(0, post.reactions[flag] - 1) } : post.reactions;
-  return { reactions, mine: { ...post.mine, [flag]: false } };
+  return forThisPost((p) => withFlag(p, flag in p.reactions ? Math.max(0, p.reactions[flag] - 1) : undefined));
 }
 
 // ---------- Notifications (N1-N4) ----------

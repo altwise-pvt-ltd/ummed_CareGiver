@@ -190,8 +190,89 @@
 .gl-progress__pct--done { color: var(--color-success); }
 .gl-card__meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--color-muted); }
 .gl-card__meta span { display: inline-flex; align-items: center; gap: 5px; }
-.cg-note.gl-tip { padding: 10px 12px; font-size: 13px; font-weight: 400; }
-.gl-tip strong { font-weight: 700; }
+.gl-home {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  font-size: 13px; font-weight: 700; color: var(--tone);
+}
+.gl-home:hover { text-decoration: underline; }
+.gl-home:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Home program ---------- */
+.hp-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+.hp-pills .pill { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+.hp-week {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius);
+}
+.hp-week__label { display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; }
+.hp-week__label strong { font-size: 15px; font-weight: 800; }
+.hp-week__label small { font-size: 12px; color: var(--color-muted); }
+.hp-week__btn {
+  width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: 10px;
+  background: var(--color-surface); color: var(--color-text); cursor: pointer;
+}
+.hp-week__btn:hover:not(:disabled) { background: var(--color-neutral-soft); }
+.hp-week__btn:disabled { opacity: 0.4; cursor: default; }
+.hp-week__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.hp-week__prev { transform: rotate(180deg); }
+
+.hp-card { gap: 14px; }
+.hp-text { margin: 0; font-size: 14px; line-height: 1.55; }
+.hp-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5; }
+.hp-steps li::marker { font-weight: 700; color: var(--tone); }
+
+.hp-progress { display: flex; align-items: center; gap: 12px; }
+.hp-progress .gl-progress { flex: 1; }
+.hp-progress__label { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 13px; color: var(--color-muted); }
+.hp-progress__label strong { color: var(--color-text); font-weight: 800; }
+.hp-progress__label--done, .hp-progress__label--done strong { color: var(--color-success); }
+
+.hp-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.hp-day {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px; min-width: 0;
+  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface);
+  color: var(--color-text); font: inherit; cursor: pointer;
+}
+.hp-day:hover:not(:disabled) { border-color: var(--tone); }
+.hp-day:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.hp-day:disabled { cursor: default; background: var(--color-bg); color: var(--color-muted); }
+.hp-day[aria-expanded="true"] { border-color: var(--tone); box-shadow: 0 0 0 1px var(--tone); }
+.hp-day__name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.hp-day__mark {
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
+  font-size: 13px; font-weight: 700; background: var(--color-neutral-soft);
+}
+.hp-day--today .hp-day__mark { box-shadow: inset 0 0 0 2px var(--tone); }
+.hp-day--done .hp-day__mark { background: var(--tone); color: #fff; }
+.hp-day--done:disabled .hp-day__mark { opacity: 0.75; }
+
+.hp-editor {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--tone-soft);
+}
+.hp-editor__day { font-size: 14px; }
+.hp-editor__label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.hp-editor__label small { font-weight: 400; color: var(--color-muted); }
+.hp-results { display: flex; flex-wrap: wrap; gap: 6px; }
+.hp-result {
+  padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
+  color: var(--color-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.hp-result[aria-pressed="true"] { background: var(--tone); border-color: var(--tone); color: #fff; }
+.hp-result:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.hp-note {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px;
+  background: var(--color-surface); font-size: 14px; resize: vertical;
+}
+.hp-note:focus { outline: 2px solid var(--color-primary); outline-offset: 0; border-color: transparent; }
+.hp-count { align-self: flex-end; margin-top: -6px; font-size: 11.5px; color: var(--color-muted); }
+.hp-editor__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.hp-editor__spacer { flex: 1; }
+.btn.hp-remove { color: var(--color-danger); }
+
+.hp-notes { list-style: none; margin: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; border-radius: 10px; background: var(--color-bg); font-size: 13px; }
+.hp-notes strong { font-weight: 700; }
+.hp-how { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--color-muted); }
 
 /* ---------- Fees ---------- */
 .fee-due {
@@ -271,6 +352,12 @@
   .cr-card__head { flex-wrap: wrap; }
   .gl-card { padding: 16px; }
   .gl-card__top { flex-direction: column; gap: 8px; }
+  .hp-pills { justify-content: flex-start; }
+  .hp-days { gap: 4px; }
+  .hp-day { padding: 6px 0 8px; border-radius: 10px; }
+  .hp-day__name { font-size: 10px; }
+  .hp-day__mark { width: 26px; height: 26px; font-size: 12px; }
+  .hp-progress { flex-direction: column; align-items: stretch; gap: 6px; }
 
   .fee-due { flex-wrap: wrap; gap: 14px; padding: 18px; }
   .fee-due__text strong { font-size: 19px; }

@@ -1,7 +1,11 @@
-import { today } from '@/shared/lib/format';
+import { toLocalDate, today } from '@/shared/lib/format';
 
 // Date labels for parents. Inputs are local YYYY-MM-DD dates and HH:mm times.
 const at = (iso, time = '00:00') => new Date(`${iso}T${time}`);
+
+// Local calendar day (YYYY-MM-DD) of an API timestamp. Timestamps come in UTC ("…Z"), so taking
+// the first 10 characters would give the UTC day: wrong in India from midnight to 5:30 AM.
+export const localDay = (isoDateTime) => toLocalDate(new Date(isoDateTime));
 const fmt = (iso, options) => at(iso).toLocaleDateString('en-IN', options);
 
 export const daysFromToday = (iso) => Math.round((at(iso) - at(today())) / 86_400_000);
@@ -45,12 +49,12 @@ export function timeAgo(isoDateTime) {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
-  return shortDate(isoDateTime.slice(0, 10));
+  return shortDate(localDay(isoDateTime));
 }
 
 // Short stamp for lists: "2h ago" today, "Mon" this week, else "3 Nov".
 export function shortStamp(isoDateTime) {
-  const day = isoDateTime.slice(0, 10);
+  const day = localDay(isoDateTime);
   const n = daysFromToday(day);
   if (n === 0) {
     const hours = Math.max(1, Math.round((Date.now() - new Date(isoDateTime).getTime()) / 3_600_000));

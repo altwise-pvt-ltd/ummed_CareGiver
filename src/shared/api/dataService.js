@@ -1,4 +1,6 @@
 import { caregiverApi } from '@/shared/api/caregiverApi';
+import { today } from '@/shared/lib/format';
+import { addDays, periodRange, weekStart } from '@/shared/lib/practice';
 
 // Data for the signed-in parent. Pages only talk to this module.
 // A real parent reads the /api/caregiver endpoints (caregiverApi.js). The dev demo parent has no
@@ -96,13 +98,32 @@ export const getChildGoals = async (user, childId) => {
 };
 
 // ---------- Home program (H1-H3) ----------
-const toHomeGoal = (g) => ({ ...g, id: str(g.goalId), logs: g.logs ?? [] });
+// Fallbacks for fields a response may leave out, so a partial answer still renders.
+// A goal without a target count shows no progress bar. Without `canLog` the days stay open:
+// the server still checks every log.
+const toHomeGoal = (g) => {
+  const target = { count: 0, period: 'Week', ...g.target };
+  return {
+    ...g,
+    id: str(g.goalId),
+    target,
+    progress: g.progress ?? { ...periodRange(today(), target.period), done: 0 },
+    canLog: g.canLog ?? true,
+    logs: (g.logs ?? []).filter((l) => l?.date),
+  };
+};
+
+/** The requested week when the response leaves `week` out. */
+const fallbackWeek = (week) => {
+  const start = weekStart(week || today());
+  return { start, end: addDays(start, 6), today: today() };
+};
 
 /** One week of the home program (`week` = any date in it; default this week), grouped by therapy. */
 export const getHomeProgram = async (user, childId, week) => {
   const res = await source(user).homeProgram(childId, week);
   return {
-    week: res.week,
+    week: res?.week?.start ? res.week : fallbackWeek(week),
     therapies: (res?.therapies ?? []).map((t) => ({ ...t, goals: (t.goals ?? []).map(toHomeGoal) })),
   };
 };

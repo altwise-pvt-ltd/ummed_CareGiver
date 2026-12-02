@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const EMPTY = { status: 'loading', items: [], totalCount: 0, page: 0, last: null, error: null, moreError: null };
 
+// Pages are offset-based over newest-first lists: an item added between loads shifts the
+// next page by one, so it can start with an item already shown. Skip those by id.
+function appendNew(items, next) {
+  const seen = new Set(items.map((i) => i.id));
+  return [...items, ...next.filter((i) => !seen.has(i.id))];
+}
+
 /**
  * A list the API returns a page at a time ({ items, totalCount, ... }), with "Show more".
  * `fetchPage(page)` loads one page; it starts again from page 1 whenever `deps` change.
@@ -24,7 +31,7 @@ export function usePagedList(fetchPage, deps) {
         if (ticket !== request.current) return;
         setState((s) => ({
           status: 'ready',
-          items: append ? [...s.items, ...res.items] : res.items,
+          items: append ? appendNew(s.items, res.items) : res.items,
           totalCount: res.totalCount,
           page,
           last: res,

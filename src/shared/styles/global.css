@@ -17,6 +17,13 @@
   --color-danger: #b91c1c;
   --color-danger-soft: #fee2e2;
   --color-neutral-soft: #f1f5f9;
+  --color-border-hover: #cddcf1; /* card border on hover */
+  /* Text and accents on the blue panels (sidebar, child card) and on dark video states. */
+  --color-primary-light: #2364bd; /* start of the blue gradient */
+  --color-on-primary: #ffffff;
+  --color-on-primary-soft: #dbe6f7;
+  --color-on-primary-muted: #b8cdee;
+  --color-on-dark-muted: #cfdcf2;
   /* Therapy colours (speech uses primary). Same values as the avatar tones below. */
   --color-ot: #0e7f75;
   --color-ot-soft: #e0f4f1;

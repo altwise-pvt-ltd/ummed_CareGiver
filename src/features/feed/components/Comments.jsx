@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useAuth } from '@/shared/auth/useAuth';
 import {
   COMMENT_MAX_LENGTH as MAX_LENGTH, addComment, getComments, toggleCommentLike,
@@ -157,6 +157,7 @@ export default function Comments({ post, onChange }) {
   const { user } = useAuth();
   const [replyingTo, setReplyingTo] = useState(null);
   const [likeError, setLikeError] = useState(null);
+  const busy = useRef(new Set());
   const { status, data: comments, error, reload } = useAsync(() => getComments(user, post.id), [user, post.id]);
 
   if (status === 'ready' && comments === null) return null;
@@ -168,13 +169,19 @@ export default function Comments({ post, onChange }) {
     reload();
     onChange?.();
   };
+  // One request per comment at a time: `likedByMe` only changes once reload() finishes, so a
+  // second tap before then would send the same like (or unlike) again.
   const like = async (comment) => {
+    if (busy.current.has(comment.id)) return;
+    busy.current.add(comment.id);
     setLikeError(null);
     try {
       await toggleCommentLike(user, comment);
-      reload();
+      await reload();
     } catch (err) {
       setLikeError(err);
+    } finally {
+      busy.current.delete(comment.id);
     }
   };
 

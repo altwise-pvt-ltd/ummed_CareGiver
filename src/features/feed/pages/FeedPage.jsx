@@ -103,7 +103,7 @@ export default function FeedPage() {
       <>
         {featured && <FeaturedPost post={featured} onToggle={toggle} />}
         <div className="fd-list">
-          {rows.map((p) => <PostRow key={p.id} post={p} />)}
+          {rows.map((p) => <PostRow key={p.id} post={p} onToggle={toggle} />)}
         </div>
         {feed.moreError && <p className="form-error" role="alert">{feed.moreError.message}</p>}
         {feed.hasMore && (

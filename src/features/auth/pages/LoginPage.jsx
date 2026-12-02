@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import ummeedLogo from '@/assets/images/ummeed-logo.png';
 import { useAuth } from '@/shared/auth/useAuth';
-import {
-  OTP_LENGTH, cleanMobileInput, formatMobile, mobileProblem, toMobile,
-} from '@/shared/api/authApi';
+import { OTP_LENGTH } from '@/shared/api/authApi';
+import { cleanMobileInput, formatMobile, mobileProblem, toMobile } from '../lib/mobile';
 import {
   AlertIcon, ArrowLeftIcon, ArrowRightIcon, InfoIcon, MessageIcon, PhoneIcon, WifiOffIcon,
 } from '@/shared/components/icons';

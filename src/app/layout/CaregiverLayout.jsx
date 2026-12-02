@@ -112,6 +112,8 @@ function NavBadge({ count }) {
 export default function CaregiverLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const searchQuery = params.get('q') ?? '';
   const loadNotifications = useNotificationStore((s) => s.load);
   const unread = useUnreadCount();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -157,7 +159,8 @@ export default function CaregiverLayout() {
             ))}
           </nav>
 
-          <SearchForm className="cg-search--inline" key={`inline-${pathname}`} />
+          {/* Keyed by the search too, so the box follows the URL when a search is cleared. */}
+          <SearchForm className="cg-search--inline" key={`inline-${pathname}?${searchQuery}`} />
           <button
             type="button"
             className="cg-search-toggle"

@@ -41,6 +41,8 @@ function GoalCard({ goal: g, childId }) {
   const progress = percentOf(g, achieved);
   // A goal the family practises at home (C4 practiceAt). Achieved ones have left the home program.
   const atHome = g.practiceAt === 'Home' && !achieved;
+  // Either date can be missing (no target set yet), so the line is left out rather than "Invalid Date".
+  const metaDate = achieved ? g.achievedOn ?? g.updatedOn : g.targetDate;
 
   return (
     <li className="gl-card">
@@ -67,10 +69,12 @@ function GoalCard({ goal: g, childId }) {
       </div>
 
       <div className="gl-card__meta">
-        <span>
-          <CalendarDayIcon size={13} />
-          {achieved ? `Achieved ${shortDate(g.achievedOn ?? g.updatedOn)}` : `Target ${shortDate(g.targetDate)}`}
-        </span>
+        {metaDate && (
+          <span>
+            <CalendarDayIcon size={13} />
+            {achieved ? `Achieved ${shortDate(metaDate)}` : `Target ${shortDate(metaDate)}`}
+          </span>
+        )}
         {g.updatedOn && (
           <span>
             <ClockIcon size={13} /> Updated {updatedWhen(g.updatedOn)}

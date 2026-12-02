@@ -23,7 +23,9 @@ async function demoParent(mobile) {
 // belong to a staff member. Only Caregiver sessions are used.
 function toParent(apiUser) {
   if (!apiUser?.roles?.includes('Caregiver')) return null;
-  return { id: String(apiUser.userId), name: apiUser.fullName, role: ROLES.CAREGIVER };
+  // Screens call string methods on `name` (initials, first name), so it is never empty.
+  const name = typeof apiUser.fullName === 'string' && apiUser.fullName.trim() ? apiUser.fullName.trim() : 'Parent';
+  return { id: String(apiUser.userId), name, role: ROLES.CAREGIVER };
 }
 
 function applySession(res) {

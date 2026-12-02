@@ -50,10 +50,14 @@ export default function VideoPlayer({ post }) {
   const hostRef = useRef(null);
   const playerRef = useRef(null);
   const timerRef = useRef(null);
+  // Bumped by every clean-up (timeout, error, retry, unmount), so a load that is still waiting
+  // for the YouTube API knows it was given up on and never mounts a hidden, autoplaying player.
+  const attemptRef = useRef(0);
   const saveData = Boolean(navigator.connection?.saveData);
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.youtubeId)}`;
 
   const cleanUp = () => {
+    attemptRef.current += 1;
     clearTimeout(timerRef.current);
     playerRef.current?.destroy?.();
     playerRef.current = null;
@@ -73,13 +77,14 @@ export default function VideoPlayer({ post }) {
       return;
     }
     setState('loading');
+    const attempt = attemptRef.current;
     timerRef.current = setTimeout(() => {
       cleanUp();
       setState('failed');
     }, LOAD_TIMEOUT_MS);
     try {
       const YT = await loadYouTubeApi();
-      if (!hostRef.current) return;
+      if (attempt !== attemptRef.current || !hostRef.current) return;
       // YouTube replaces this element with its iframe, so React never manages it.
       const mount = document.createElement('div');
       hostRef.current.appendChild(mount);
@@ -105,6 +110,7 @@ export default function VideoPlayer({ post }) {
         },
       });
     } catch {
+      if (attempt !== attemptRef.current) return;
       cleanUp();
       setState(navigator.onLine ? 'failed' : 'offline');
     }

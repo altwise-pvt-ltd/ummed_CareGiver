@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Runs `load` when `deps` change and tracks it: { status: 'loading' | 'ready' | 'error', data, error }.
  * While it reloads, the last data stays in place, so the page doesn't flash empty.
- * `reload()` runs it again; `setData(next | fn)` changes the data locally (after a reaction, for example).
+ * `reload()` runs it again and returns a promise that settles once it is done; `setData(next | fn)` changes the data locally (after a reaction, for example).
  * An answer that arrives after a newer request started is dropped.
  */
 export function useAsync(load, deps) {
@@ -15,7 +15,8 @@ export function useAsync(load, deps) {
   const start = useCallback(() => {
     const ticket = ++request.current;
     setState((s) => ({ ...s, status: 'loading', error: null }));
-    run().then(
+    // Returned so a caller can wait for fresh data; it never rejects (errors go to `error`).
+    return run().then(
       (data) => ticket === request.current && setState({ status: 'ready', data, error: null }),
       (error) => ticket === request.current && setState((s) => ({ ...s, status: 'error', error })),
     );

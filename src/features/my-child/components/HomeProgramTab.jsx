@@ -55,6 +55,7 @@ function periodText({ start, end }, period) {
 
 function Progress({ goal }) {
   const { target, progress } = goal;
+  if (!(target.count > 0)) return null; // no target from the server: nothing to measure against
   const reached = progress.done >= target.count;
   const pct = Math.min(100, Math.round((progress.done / target.count) * 100));
   const when = periodText(progress, target.period);
@@ -221,8 +222,13 @@ function HomeGoalCard({ goal, week, onSave, onRemove }) {
  */
 export default function HomeProgramTab({ child }) {
   const { user } = useAuth();
-  const [week, setWeek] = useState(null); // null = this week
+  const [week, setWeekState] = useState(null); // null = this week
+  // "A goal has left" banner: shown after a 409, cleared on the next successful change or week switch.
   const [left, setLeft] = useState(false);
+  const setWeek = (next) => {
+    setLeft(false);
+    setWeekState(next);
+  };
   const { status, data, error, reload, setData } = useAsync(
     () => getHomeProgram(user, child.id, week ?? undefined),
     [user, child.id, week],
@@ -234,7 +240,7 @@ export default function HomeProgramTab({ child }) {
   const earliest = addDays(thisWeek, -7 * MAX_WEEKS_BACK);
   const therapies = data?.therapies ?? [];
   const goals = therapies.flatMap((t) => t.goals);
-  const onTarget = goals.filter((g) => g.progress.done >= g.target.count).length;
+  const onTarget = goals.filter((g) => g.target.count > 0 && g.progress.done >= g.target.count).length;
 
   // Apply a change to one goal in place, so the page doesn't reload.
   const updateGoal = (goalId, change) => setData((d) => ({
@@ -254,11 +260,21 @@ export default function HomeProgramTab({ child }) {
   const save = async (goal, day, values) => {
     try {
       const res = await logPractice(user, goal.id, day, values);
-      updateGoal(goal.id, (g) => ({
-        ...g,
-        logs: [...g.logs.filter((l) => l.date !== day), res.log].sort((a, b) => a.date.localeCompare(b.date)),
-        progress: res.progress?.start === g.progress.start ? res.progress : g.progress,
-      }));
+      setLeft(false);
+      updateGoal(goal.id, (g) => {
+        const isNew = !g.logs.some((l) => l.date === day);
+        // An empty or partial body: keep what was sent, and count a new day in the period ourselves.
+        const log = res?.log?.date
+          ? res.log
+          : { date: day, result: values.result ?? null, note: values.note?.trim() || null };
+        const inPeriod = day >= g.progress.start && day <= g.progress.end;
+        const fallbackProgress = isNew && inPeriod ? { ...g.progress, done: g.progress.done + 1 } : g.progress;
+        return {
+          ...g,
+          logs: [...g.logs.filter((l) => l.date !== day), log].sort((a, b) => a.date.localeCompare(b.date)),
+          progress: res?.progress?.start === g.progress.start ? res.progress : fallbackProgress,
+        };
+      });
     } catch (err) {
       handleError(err);
     }
@@ -267,6 +283,7 @@ export default function HomeProgramTab({ child }) {
   const remove = async (goal, day) => {
     try {
       await removePractice(user, goal.id, day);
+      setLeft(false);
       updateGoal(goal.id, (g) => {
         const had = g.logs.some((l) => l.date === day);
         const inPeriod = had && day >= g.progress.start && day <= g.progress.end;

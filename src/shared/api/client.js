@@ -21,7 +21,7 @@ export const setAuthHandlers = (next) => {
 // ASP.NET ProblemDetails: { title, detail, status, errors: { field: [messages] } }
 function errorMessage(body, status) {
   if (body?.detail) return body.detail;
-  if (body?.message) return body.message; // e.g. guardian conflict: { existingGuardianId, message }
+  if (body?.message) return body.message; // bodies that carry a plain { message }
   const firstFieldError = body?.errors && Object.values(body.errors).flat()[0];
   if (firstFieldError) return firstFieldError;
   if (body?.title) return body.title;
@@ -33,9 +33,7 @@ function errorMessage(body, status) {
 
 async function send(path, { method = 'GET', body, auth = true, accept = 'application/json' } = {}) {
   const headers = { Accept: accept };
-  // FormData (file uploads) sets its own multipart Content-Type with the boundary.
-  const isForm = body instanceof FormData;
-  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const token = auth ? handlers.getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -43,7 +41,7 @@ async function send(path, { method = 'GET', body, auth = true, accept = 'applica
     return await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body === undefined || isForm ? body : JSON.stringify(body),
+      body: body === undefined ? body : JSON.stringify(body),
       credentials: 'include', // sends the HttpOnly refresh cookie on /api/auth calls
     });
   } catch {
@@ -89,9 +87,6 @@ export async function download(path, accept) {
   const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? null;
   return { blob: await res.blob(), filename };
 }
-
-/** Full address of an API path, e.g. a signed file link the API returns as `/api/files/...`. */
-export const apiUrl = (path) => `${BASE_URL}${path}`;
 
 export const api = {
   get: (path, options) => request(path, { ...options, method: 'GET' }),

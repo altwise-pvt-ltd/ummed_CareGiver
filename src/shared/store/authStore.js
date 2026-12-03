@@ -7,6 +7,11 @@ import { ROLES } from '@/shared/constants/roles';
 // After a page reload the session comes back from the HttpOnly refresh cookie.
 
 let refreshing = null;
+// Bumped on sign-out, so a renewal that was already on its way can't sign the parent back in.
+let generation = 0;
+
+// The network or the server failed, not the session: the refresh cookie may still be good.
+const isTemporary = (err) => err?.status === 0 || err?.status === 429 || err?.status >= 500;
 
 // Dev builds only: the demo parent signs in against mock data with their mock mobile and
 // code 1234. Nothing is sent to the API and no token is issued, so a full page reload signs
@@ -40,16 +45,20 @@ function applySession(res) {
 }
 
 // One renewal at a time, shared by every caller (a burst of 401s, or React StrictMode).
+// A refused session signs the parent out. A network or server failure keeps them signed in:
+// the request that needed the renewal fails and can be retried, with no new SMS code needed.
 function refreshSession() {
   if (!refreshing) {
+    const started = generation;
     refreshing = authApi
       .refresh()
       .then((res) => {
+        if (started !== generation) return false;
         applySession(res);
         return true;
       })
-      .catch(() => {
-        useAuthStore.setState({ user: null, accessToken: null });
+      .catch((err) => {
+        if (started === generation && !isTemporary(err)) useAuthStore.setState({ user: null, accessToken: null });
         return false;
       })
       .finally(() => {
@@ -88,10 +97,20 @@ export const useAuthStore = create((set, get) => ({
     set({ status: 'ready' });
   },
 
+  /**
+   * Signs out on the server first: only the server can clear the HttpOnly refresh cookie, and
+   * a cookie left behind would sign this parent back in on the next visit (a shared phone).
+   * Throws if the server can't be reached; the parent stays signed in and can try again.
+   */
   logout: async () => {
-    const wasDemo = get().user?.isDemo;
+    if (!get().user?.isDemo) {
+      await refreshing; // a renewal in flight may replace the cookie; sign out the new one
+      await authApi.logout().catch((err) => {
+        if (err?.status !== 401) throw err; // 401: the session had already ended
+      });
+    }
+    generation += 1;
     set({ user: null, accessToken: null });
-    if (!wasDemo) await authApi.logout().catch(() => {});
   },
 }));
 

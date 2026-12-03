@@ -1,13 +1,12 @@
-// Dates for sample data, relative to today, so demo screens always look current.
+import { toLocalDate } from '@/shared/lib/format';
 
-const pad = (n) => String(n).padStart(2, '0');
-const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Dates for sample data, relative to today, so demo screens always look current.
 
 // YYYY-MM-DD, `days` from today (negative = past).
 export const dayOffset = (days) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return localDate(d);
+  return toLocalDate(d);
 };
 
 // ISO date-time `hours` ago.

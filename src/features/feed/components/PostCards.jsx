@@ -5,10 +5,11 @@ import { postAuthor, postByline, postHref, postType, readingTime } from '../lib/
 import { shortDate } from '@/shared/lib/dateLabels';
 import PostImage from './PostImage';
 
-export function TypePill({ post, withTopic = false }) {
+/** "Article", or with `withTopic` "Article · Speech" (the post page). */
+export function TypePill({ post, withTopic = false, className = '' }) {
   const { label, tone } = postType(post);
   const text = withTopic && post.topics[0] ? `${label} · ${post.topics[0]}` : label;
-  return <span className={`pill pill--tone ${tone}`}>{text}</span>;
+  return <span className={`pill pill--tone ${tone} ${className}`.trim()}>{text}</span>;
 }
 
 /** Helpful ♥ with its count. Tap once to mark the post helpful, tap again to take it back. */

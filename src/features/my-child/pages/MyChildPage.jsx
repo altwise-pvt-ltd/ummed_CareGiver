@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { useMyChildren } from '@/shared/store/childrenStore';
 import { EmptyState, LoadError, Loading } from '@/shared/components';
-import { ChildIcon } from '@/shared/components/icons';
+import { AlertIcon, ChildIcon } from '@/shared/components/icons';
 import ChildBand from '../components/ChildBand';
 import MyChildTabs from '../components/MyChildTabs';
 import SessionReportsTab from '../components/SessionReportsTab';
@@ -12,18 +12,25 @@ import FeesTab from '../components/FeesTab';
 import { MY_CHILD_PATH } from '../paths';
 import '../myChild.css';
 
-// Title word under the child's name for each tab: "Aarav's reports", "Aarav's goals", ...
-const NOUN = { reports: 'reports', goals: 'goals', 'home-program': 'home program', fees: 'fees' };
+// Title word under the child's name for each tab, matching the tab labels: "Aarav's session reports", ...
+const NOUN = {
+  '': 'session reports', reports: 'child reports', goals: 'goals', 'home-program': 'home program', fees: 'fees',
+};
 
 /**
  * My Child: session reports, child reports, goals, home program and fees for one child.
  * A parent with several children switches with ?child=<id>; the first child is the default.
+ * A ?child= that isn't one of theirs (an old link, a child no longer linked) also shows the first
+ * child, with a note saying so, so the parent never reads a sibling's records as the one asked for.
  */
 export default function MyChildPage() {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   const { children, status, error, reload } = useMyChildren();
-  const child = children.find((c) => c.id === params.get('child')) ?? children[0];
+  const asked = params.get('child');
+  const found = children.find((c) => c.id === asked);
+  const child = found ?? children[0];
+  const unknownChild = Boolean(asked) && !found && status !== 'loading';
 
   if (!child && status === 'loading') {
     return <div className="cg-container cg-page"><Loading label="Loading your child's details…" /></div>;
@@ -57,9 +64,18 @@ export default function MyChildPage() {
       <ChildBand
         child={child}
         siblings={children}
-        noun={NOUN[section] ?? 'reports'}
+        noun={NOUN[section] ?? 'records'}
         onSwitch={(id) => setParams({ child: id })}
       />
+
+      {unknownChild && (
+        <div className="cg-container mc-unknown-child">
+          <p className="cg-note cg-note--warning" role="status">
+            <AlertIcon size={16} />
+            <span>That link was for a child who isn&apos;t on your account. Showing {child.name}&apos;s records.</span>
+          </p>
+        </div>
+      )}
 
       {/* key: a different child starts with fresh filters and paging */}
       <div className="cg-container mc-body" key={child.id}>

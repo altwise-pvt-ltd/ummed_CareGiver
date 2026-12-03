@@ -28,11 +28,6 @@ const byDateDesc = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.
 const byDateAsc = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
 const staff = (userId) => db.users.find((u) => u.id === userId) ?? null;
 const staffName = (userId) => staff(userId)?.name ?? null;
-const daysAhead = (days) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 export function demoApiFor(user) {
   // ---------- My children ----------
@@ -287,7 +282,7 @@ export function demoApiFor(user) {
 
     comingUp: async (childId, days = 7) => {
       const c = myChild(childId);
-      const until = daysAhead(days);
+      const until = addDays(today(), days);
       return {
         sessions: upcomingSessions(c.id)
           .filter((s) => s.date <= until)

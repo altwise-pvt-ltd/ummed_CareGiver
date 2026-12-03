@@ -42,12 +42,16 @@ export function periodRange(iso, period) {
   };
 }
 
-/** The earliest day a parent may log today. */
-export const earliestLogDay = () => addDays(today(), -LOG_WINDOW_DAYS);
+/** The earliest day a parent may log, counting back from `now` (YYYY-MM-DD). */
+export const earliestLogDay = (now = today()) => addDays(now, -LOG_WINDOW_DAYS);
 
-/** Whether a parent may log practice on `iso` (today or up to 6 days back, and not before `from`). */
-export const canLogOn = (iso, from = null) =>
-  iso <= today() && iso >= earliestLogDay() && (!from || iso >= from);
+/**
+ * Whether a parent may log practice on `iso` (today or up to 6 days back, and not before `from`).
+ * Pass the server's `week.today` as `now`: the server checks every log against its own date,
+ * so a phone with a wrong clock or time zone must not open or close different days.
+ */
+export const canLogOn = (iso, from = null, now = today()) =>
+  iso <= now && iso >= earliestLogDay(now) && (!from || iso >= from);
 
 const PERIOD_WORD = { Week: 'week', Month: 'month', Quarter: 'quarter' };
 export const periodWord = (period) => PERIOD_WORD[period] ?? 'week';

@@ -186,60 +186,27 @@ export const likedComments = { p1: new Set(['cm1']) };
  * session_report | reply | notice | child_report | article | event | fee | story | home_program
  */
 export const notifications = [
-  { id: 'n9', caregiverId: 'p1', kind: 'home_program', therapy: 'speech', title: "Kavita updated Aarav's home program", text: 'New steps for "Use 2-word phrases to ask for things".', at: atDay(-2, '10:00'), read: false, link: '/my-child/home-program?child=c10', action: 'See home program' },
-  { id: 'n1', caregiverId: 'p1', kind: 'reply', title: 'Kavita Rao replied to your comment', text: '"Yes! Try the waiting game with bath toys, and read one short book together at bedtime."', at: hoursAgo(4), read: false, link: '/feed/p1#comments' },
-  { id: 'n2', caregiverId: 'p1', kind: 'notice', title: `Centre closed on ${closureLabel}`, text: 'All sessions that day are moved. Your therapist will share a new time.', at: hoursAgo(6), read: false, link: '/feed/p6' },
-  { id: 'n3', caregiverId: 'p1', kind: 'session_report', therapy: 'speech', title: 'New session report from Speech Therapy', text: "Kavita Rao added notes and a home activity for Aarav's session.", at: atDay(-1, '11:40'), read: false, link: '/my-child?child=c10', action: 'View report' },
-  { id: 'n4', caregiverId: 'p1', kind: 'event', title: 'Workshop reminder: Sensory needs', text: "Mahalaxmi Centre, 10:00 AM. You're going.", at: atDay(-1, '09:00'), read: true, link: '/feed/p3' },
-  { id: 'n5', caregiverId: 'p1', kind: 'article', title: 'New article: 5 small ways to build speech at home', text: 'Kavita Rao · Speech Therapist', at: atDay(-7, '10:00'), read: true, link: '/feed/p1' },
-  { id: 'n6', caregiverId: 'p1', kind: 'story', title: 'Parent story: "The day Riya said \'Mumma\'"', text: 'Shared by a parent from the Nagpur centre', at: atDay(-12, '18:00'), read: true, link: '/feed/p4' },
-  { id: 'n7', caregiverId: 'p1', kind: 'fee', title: 'Fee receipt R-1042 is available', text: 'Payment of ₹4,500 received.', at: atDay(-15, '13:00'), read: true, link: '/my-child/fees?child=c10' },
-  { id: 'n8', caregiverId: 'p1', kind: 'child_report', title: '1-month review report is ready', text: "The care team has shared Aarav's review. It's locked and can be read any time.", at: atDay(-20, '16:00'), read: true, link: '/my-child/reports?child=c10', action: 'Read report' },
+  { id: 'n9', caregiverId: 'p1', kind: 'home_program', therapy: 'speech', title: "Kavita updated Aarav's home program", text: 'New steps for "Use 2-word phrases to ask for things".', at: atDay(-2, '10:00'), read: false, link: '/caregiver/my-child/home-program?child=c10', action: 'See home program' },
+  { id: 'n1', caregiverId: 'p1', kind: 'reply', title: 'Kavita Rao replied to your comment', text: '"Yes! Try the waiting game with bath toys, and read one short book together at bedtime."', at: hoursAgo(4), read: false, link: '/caregiver/feed/p1#comments' },
+  { id: 'n2', caregiverId: 'p1', kind: 'notice', title: `Centre closed on ${closureLabel}`, text: 'All sessions that day are moved. Your therapist will share a new time.', at: hoursAgo(6), read: false, link: '/caregiver/feed/p6' },
+  { id: 'n3', caregiverId: 'p1', kind: 'session_report', therapy: 'speech', title: 'New session report from Speech Therapy', text: "Kavita Rao added notes and a home activity for Aarav's session.", at: atDay(-1, '11:40'), read: false, link: '/caregiver/my-child?child=c10', action: 'View report' },
+  { id: 'n4', caregiverId: 'p1', kind: 'event', title: 'Workshop reminder: Sensory needs', text: "Mahalaxmi Centre, 10:00 AM. You're going.", at: atDay(-1, '09:00'), read: true, link: '/caregiver/feed/p3' },
+  { id: 'n5', caregiverId: 'p1', kind: 'article', title: 'New article: 5 small ways to build speech at home', text: 'Kavita Rao · Speech Therapist', at: atDay(-7, '10:00'), read: true, link: '/caregiver/feed/p1' },
+  { id: 'n6', caregiverId: 'p1', kind: 'story', title: 'Parent story: "The day Riya said \'Mumma\'"', text: 'Shared by a parent from the Nagpur centre', at: atDay(-12, '18:00'), read: true, link: '/caregiver/feed/p4' },
+  { id: 'n7', caregiverId: 'p1', kind: 'fee', title: 'Fee receipt R-1042 is available', text: 'Payment of ₹4,500 received.', at: atDay(-15, '13:00'), read: true, link: '/caregiver/my-child/fees?child=c10' },
+  { id: 'n8', caregiverId: 'p1', kind: 'child_report', title: '1-month review report is ready', text: "The care team has shared Aarav's review. It's locked and can be read any time.", at: atDay(-20, '16:00'), read: true, link: '/caregiver/my-child/reports?child=c10', action: 'Read report' },
 ];
 
-// ---------- Staff-only posts (not visible to parents until published) ----------
-// status: draft | scheduled | published | needs_fix | archived. publishAt = when a scheduled post goes live.
+// ---------- Scheduled post (hidden from parents until publishAt) ----------
+// publishAt = when the post goes live; demoApi shows it to parents from then on.
 posts.push(
   {
-    id: 'p13', type: 'event', status: 'scheduled', branchId: 'b1', authorId: 'u2', publishedOn: dayOffset(2), publishAt: atDay(2, '09:00'), updatedAt: hoursAgo(26), readMin: 1,
-    topics: ['Behaviour'], commentsEnabled: true, reviewComments: true, notify: true,
+    id: 'p13', type: 'event', status: 'scheduled', branchId: 'b1', authorId: 'u2', publishedOn: dayOffset(2), publishAt: atDay(2, '09:00'), readMin: 1,
+    topics: ['Behaviour'], commentsEnabled: true, reviewComments: true,
     title: 'Parent support circle: managing big feelings',
     excerpt: 'An informal evening for parents to share what works at home, with our psychologist.',
     cover: null, event: { date: dayOffset(12), time: '17:30', place: 'Mahalaxmi Centre, first floor' },
     reactions: { helpful: 0, thanks: 0 },
     body: [{ p: 'Bring your questions and your experiences. Tea and snacks provided.' }],
   },
-  {
-    id: 'p14', type: 'video', status: 'needs_fix', branchId: 'b1', authorId: 'u14', publishedOn: dayOffset(-1), readMin: 8,
-    topics: ['Self-care'], commentsEnabled: true, reviewComments: true, notify: true,
-    title: 'Toilet training: a step-by-step video',
-    excerpt: 'A gentle routine to start toilet training, with picture cards you can print.',
-    issue: 'Video is private on YouTube',
-    cover: null, video: { youtubeId: 'Ab3dE5fG7hI', title: 'Toilet training – step by step', captions: true, start: 0 },
-    reactions: { helpful: 0, thanks: 0 },
-    body: [{ p: 'Start when your child shows signs of being ready, and keep the routine the same every day.' }],
-  },
-  {
-    id: 'p15', type: 'tip', status: 'draft', branchId: 'b1', authorId: 'u15', publishedOn: dayOffset(0), updatedAt: hoursAgo(2), readMin: 3,
-    topics: ['Feeding'], commentsEnabled: true, reviewComments: true, notify: true,
-    title: 'Healthy tiffin ideas for picky eaters',
-    excerpt: 'Small, colourful tiffin ideas that children actually eat.',
-    cover: null, reactions: { helpful: 0, thanks: 0 },
-    body: [{ p: 'Offer one familiar food with one new food, in small portions.' }],
-  },
-  {
-    id: 'p16', type: 'notice', status: 'archived', branchId: 'b1', authorId: 'u2', publishedOn: dayOffset(-60), readMin: 1,
-    topics: [], commentsEnabled: false, reviewComments: true, notify: false,
-    title: 'Diwali holidays: centre timings',
-    excerpt: 'The centre was closed for three days over Diwali.', cover: null, reactions: { helpful: 31, thanks: 4 },
-    body: [{ p: 'The centre was closed for three days over Diwali.' }],
-  },
-);
-
-// Comments waiting for a staff member to approve or hide them.
-comments.push(
-  { id: 'cm11', postId: 'p2', parentId: null, author: { kind: 'parent', name: 'Parent (Mahalaxmi)' }, text: "My son's therapist told us he has ADHD and his medicine is making him sleepy in sessions. Is that normal?", at: hoursAgo(30), likes: 0, status: 'pending' },
-  { id: 'cm12', postId: 'p1', parentId: null, author: { kind: 'parent', name: 'Rekha D.' }, text: 'Is there a printable version of these five ideas? I want to stick it on the fridge.', at: hoursAgo(20), likes: 0, status: 'pending' },
-  { id: 'cm13', postId: 'p3', parentId: null, author: { kind: 'parent', name: 'Farah K.' }, text: 'Will the workshop be recorded for parents who work on Saturdays?', at: hoursAgo(9), likes: 0, status: 'pending' },
-  { id: 'cm14', postId: 'p5', parentId: null, author: { kind: 'parent', name: 'Mahesh P.' }, text: 'We tried the peg game and it was a hit. Thank you!', at: hoursAgo(3), likes: 0, status: 'pending' },
 );

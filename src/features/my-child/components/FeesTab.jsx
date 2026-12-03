@@ -9,7 +9,6 @@ import {
 import { formatCurrency } from '@/shared/lib/format';
 import { dayDate, shortDate } from '@/shared/lib/dateLabels';
 import { FEE_TONE, isFeeDue } from '../lib/fees';
-import { therapyShort } from '@/shared/lib/therapy';
 import { ContactCard } from './RailCards';
 
 // Payment happens at the centre only (no online payment in the MVP).
@@ -20,17 +19,19 @@ const WAYS_TO_PAY = [
 ];
 
 /** Everything still to pay, from any year (C5 `due`). Overdue is worked out by the server. */
-function DueBanner({ due, child, centre }) {
+// The fee's own detail (e.g. "2 therapies"), not the child's current therapies: a one-off fee
+// such as an assessment is not for those.
+function DueBanner({ due, centre }) {
   const { items, totalAmount, earliestDueDate, isOverdue: overdue } = due;
   const what = items.length === 1
-    ? [items[0].description, child.therapies.map(therapyShort).join(', ')].filter(Boolean).join(' · ')
+    ? [items[0].description, items[0].detail].filter(Boolean).join(' · ')
     : `${items.length} items: ${items.map((f) => f.description).join(', ')}`;
 
   return (
     <section className={`fee-due ${overdue ? 'fee-due--overdue' : ''}`} aria-label="Payment due">
       <span className="fee-due__icon" aria-hidden="true"><RupeeIcon size={22} /></span>
       <div className="fee-due__text">
-        <span className="fee-due__kicker">{overdue ? 'Overdue' : 'Due now'}</span>
+        <span className="fee-due__kicker">{overdue ? 'Overdue' : 'To pay'}</span>
         <strong>
           {formatCurrency(totalAmount)}
           {earliestDueDate && ` ${overdue ? 'was due on' : 'due by'} ${dayDate(earliestDueDate)}`}
@@ -64,7 +65,7 @@ export default function FeesTab({ child }) {
   return (
     <>
       <div className="mc-main">
-        {due.items.length > 0 && <DueBanner due={due} child={child} centre={centre} />}
+        {due.items.length > 0 && <DueBanner due={due} centre={centre} />}
         {due.items.length === 0 && !noFees && (
           <p className="cg-note cg-note--success"><CheckIcon size={16} /> You&apos;re all paid up. Thank you!</p>
         )}
@@ -134,7 +135,7 @@ export default function FeesTab({ child }) {
           <h2 className="cg-card__title">{shownYear === thisYear ? `${shownYear} so far` : shownYear}</h2>
           <div className="mc-stats mc-stats--2">
             <div className="mc-stat mc-stat--success"><strong>{formatCurrency(yearTotals.paid)}</strong><span>Paid</span></div>
-            <div className="mc-stat mc-stat--warning"><strong>{formatCurrency(yearTotals.pending)}</strong><span>Pending</span></div>
+            <div className="mc-stat mc-stat--warning"><strong>{formatCurrency(yearTotals.pending)}</strong><span>Unpaid</span></div>
           </div>
           {child.therapies.length > 0 && monthlyPackagePerTherapy != null && (
             <p className="mc-muted mc-small">Monthly package: {formatCurrency(monthlyPackagePerTherapy)} per therapy</p>

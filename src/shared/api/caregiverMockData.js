@@ -1,8 +1,8 @@
 // Demo data for the caregiver (parent) portal, read by demoApi.js for the dev demo sign-in only.
-// Adds one demo family to the shared mock records (children, sessions, goals, fees, reports),
-// so staff portals see the same child. The family is at mock branch b1, which stands for a
-// branch staff member's own branch (see linkMockRecords), so staff and parent demos line up. Dates are relative to today, so "Coming up" and
-// "Due soon" always look current.
+// Adds one demo family (parent p1, children c10 and c11 at mock branch b1) to the mock records
+// in mockData.js. The ids follow the staff app's mock data by convention only; the two apps are
+// separate bundles and share nothing at run time. Dates are relative to today, so "Coming up"
+// and "Due soon" always look current.
 import { assessments, children, fees, goals, reports, sessions, users } from '@/shared/api/mockData';
 import { atDay, dayOffset, monthStart } from '@/shared/api/mockDates';
 

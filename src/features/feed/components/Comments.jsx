@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '@/shared/auth/useAuth';
 import {
   COMMENT_MAX_LENGTH as MAX_LENGTH, addComment, getComments, toggleCommentLike,
@@ -151,16 +151,24 @@ function Comment({ comment, canReply, replyingTo, setReplyingTo, onLike, onReply
 
 /**
  * Comments under a post. New comments and replies wait for the centre's approval.
- * Shows nothing when the API's comments switch is off (it answers 404).
+ * Shows nothing until the first answer, and nothing at all when the API's comments switch is off
+ * (it answers 404); `onUnavailable` tells the page, so it can hide its "N comments" link too.
  */
-export default function Comments({ post, onChange }) {
+export default function Comments({ post, onChange, onUnavailable }) {
   const { user } = useAuth();
   const [replyingTo, setReplyingTo] = useState(null);
   const [likeError, setLikeError] = useState(null);
   const busy = useRef(new Set());
   const { status, data: comments, error, reload } = useAsync(() => getComments(user, post.id), [user, post.id]);
+  const unavailable = status === 'ready' && comments === null;
 
-  if (status === 'ready' && comments === null) return null;
+  useEffect(() => {
+    if (unavailable) onUnavailable?.();
+  }, [unavailable, onUnavailable]);
+
+  // Only a spinner until the first answer: with the switch off, a form would show and then vanish.
+  if (comments === null && status === 'loading') return <Loading compact label="Loading comments…" />;
+  if (unavailable) return null;
 
   // Throws on failure, so the form keeps the text and shows the message.
   const submit = async (text, parentId = null) => {
@@ -196,7 +204,6 @@ export default function Comments({ post, onChange }) {
       )}
 
       {likeError && <CardError error={likeError} />}
-      {status === 'loading' && !comments && <Loading compact label="Loading comments…" />}
       {status === 'error' && !comments && <CardError error={error} onRetry={reload} />}
 
       {comments?.length > 0 ? (

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const EMPTY = { status: 'loading', items: [], totalCount: 0, page: 0, last: null, error: null, moreError: null };
+// `fetched` counts what the server sent, repeats included: "Show more" depends on that, not on
+// the de-duplicated list, or one skipped repeat would keep it showing for good.
+const EMPTY = { status: 'loading', items: [], fetched: 0, totalCount: 0, page: 0, last: null, error: null, moreError: null };
 
 // Pages are offset-based over newest-first lists: an item added between loads shifts the
 // next page by one, so it can start with an item already shown. Skip those by id.
@@ -32,6 +34,7 @@ export function usePagedList(fetchPage, deps) {
         setState((s) => ({
           status: 'ready',
           items: append ? appendNew(s.items, res.items) : res.items,
+          fetched: (append ? s.fetched : 0) + res.items.length,
           totalCount: res.totalCount,
           page,
           last: res,
@@ -53,10 +56,11 @@ export function usePagedList(fetchPage, deps) {
     };
   }, [run]);
 
-  const { page, items, totalCount, status } = state;
+  const { page, fetched, last, totalCount, status } = state;
   return {
     ...state,
-    hasMore: status !== 'loading' && status !== 'error' && items.length < totalCount,
+    // An empty page means the end, even if totalCount grew since the first page.
+    hasMore: status !== 'loading' && status !== 'error' && fetched < totalCount && (page <= 1 || last?.items.length > 0),
     loadMore: () => run(page + 1),
     reload: () => run(1),
     /** Changes loaded items in place, e.g. after a reaction: update((item) => next item). */

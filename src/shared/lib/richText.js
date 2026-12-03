@@ -35,11 +35,10 @@ function cleanLinks(node) {
 /** HTML for a stored TipTap document. Text is escaped by TipTap; only schema nodes are rendered. */
 export const renderRichText = (doc) => generateHTML(cleanLinks(doc), richTextExtensions);
 
-/** Plain text of a stored document (for word counts and search). */
+/** Plain text of a stored document (the fallback when it can't be drawn as rich text). */
 export function richTextToPlain(doc) {
   if (!doc) return '';
   if (doc.text) return doc.text;
   return (doc.content ?? []).map(richTextToPlain).join(doc.type === 'doc' ? '\n' : ' ');
 }
 
-export const countWords = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);

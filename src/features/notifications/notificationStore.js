@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getUnreadCount } from '@/shared/api/dataService';
+import { useAuthStore } from '@/shared/store/authStore';
 
 // Unread count for the nav badge (N2), shared with the Notifications page. The page loads its
 // own list (N1) and keeps this count in step: each N1 answer carries the latest unreadCount.
@@ -33,3 +34,9 @@ export const useNotificationStore = create((set) => ({
 }));
 
 export const useUnreadCount = () => useNotificationStore((s) => s.unreadCount);
+
+// On sign-out, clear the badge and drop any count still on its way, so the next parent on this
+// device never sees the last one's number.
+useAuthStore.subscribe((state, prev) => {
+  if (prev.user && !state.user) useNotificationStore.getState().load(null);
+});

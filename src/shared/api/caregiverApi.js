@@ -70,8 +70,8 @@ export const caregiverApi = {
   /** K2 201 the new comment (pending until the centre approves it, unless the post skips review). */
   addComment: (postId, text, parentCommentId = null) =>
     api.post(`/api/caregiver/posts/${id(postId)}/comments`, { text, parentCommentId }),
-  /** K3 */
+  /** K3 like a comment. dataService treats a 409 (already liked, e.g. from another tab) as done. */
   likeComment: (commentId) => api.post(`/api/caregiver/comments/${id(commentId)}/like`),
-  /** K4 */
+  /** K4 take a like back. dataService treats a 404 (no like to remove) as done. */
   unlikeComment: (commentId) => api.delete(`/api/caregiver/comments/${id(commentId)}/like`),
 };

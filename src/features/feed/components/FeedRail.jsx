@@ -10,8 +10,8 @@ import {
 import { formatCurrency, initials } from '@/shared/lib/format';
 import { firstName, therapyShort } from '@/shared/lib/therapy';
 import { postHref } from '../lib/posts';
+import { MY_CHILD_PATH } from '@/features/my-child';
 
-const MY_CHILD = '/my-child';
 
 // "Today", "Tomorrow", or "Fri 21 Nov".
 const whenShort = (iso) => (daysFromToday(iso) <= 1 ? upcomingDay(iso) : `${upcomingDay(iso)} ${shortDate(iso)}`);
@@ -23,21 +23,21 @@ function glanceRows(child, siblingsCount) {
   const rows = [];
 
   if (latest && daysFromToday(latest.date) >= -2) {
-    rows.push({ icon: FileIcon, title: 'New session report', text: `${therapyShort(latest.therapy)} · ${relativeDay(latest.date)}`, to: `${MY_CHILD}${search}` });
+    rows.push({ icon: FileIcon, title: 'New session report', text: `${therapyShort(latest.therapy)} · ${relativeDay(latest.date)}`, to: `${MY_CHILD_PATH}${search}` });
   }
   if (next) {
-    rows.push({ icon: CalendarDayIcon, title: 'Next session', text: `${therapyShort(next.therapy)} · ${whenShort(next.date)}, ${clockTime(next.time)}`, to: `${MY_CHILD}${search}` });
+    rows.push({ icon: CalendarDayIcon, title: 'Next session', text: `${therapyShort(next.therapy)} · ${whenShort(next.date)}, ${clockTime(next.time)}`, to: `${MY_CHILD_PATH}${search}` });
   } else if (assessment) {
     const when = assessment.time ? `${dayDate(assessment.date)}, ${clockTime(assessment.time)}` : dayDate(assessment.date);
-    rows.push({ icon: CalendarDayIcon, title: 'Assessment', text: assessment.type ? `${when} · ${assessment.type}` : when, to: `${MY_CHILD}${search}` });
+    rows.push({ icon: CalendarDayIcon, title: 'Assessment', text: assessment.type ? `${when} · ${assessment.type}` : when, to: `${MY_CHILD_PATH}${search}` });
   }
   if (feesDue?.count > 0) {
-    rows.push({ icon: RupeeIcon, title: 'Fee due', text: `${formatCurrency(feesDue.totalAmount)} by ${shortDate(feesDue.earliestDueDate)}`, to: `${MY_CHILD}/fees${search}` });
+    rows.push({ icon: RupeeIcon, title: 'Fee due', text: `${formatCurrency(feesDue.totalAmount)} by ${shortDate(feesDue.earliestDueDate)}`, to: `${MY_CHILD_PATH}/fees${search}` });
   }
   if (goals?.total > 0) {
-    rows.push({ icon: TargetIcon, title: 'Goals', text: `${goals.onTrack} on track · ${goals.achieved} achieved`, to: `${MY_CHILD}/goals${search}` });
+    rows.push({ icon: TargetIcon, title: 'Goals', text: `${goals.onTrack} on track · ${goals.achieved} achieved`, to: `${MY_CHILD_PATH}/goals${search}` });
   }
-  return { rows, href: `${MY_CHILD}${search}` };
+  return { rows, href: `${MY_CHILD_PATH}${search}` };
 }
 
 function YourChildCard({ child, siblingsCount }) {

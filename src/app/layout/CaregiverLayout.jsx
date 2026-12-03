@@ -9,8 +9,6 @@ import { ErrorBoundary } from '@/shared/components';
 import { ChevronDownIcon, LogoutIcon, SearchIcon, XIcon } from '@/shared/components/icons';
 import { BADGE_REFRESH_MS, useNotificationStore, useUnreadCount } from '@/features/notifications';
 import { NAV } from './nav';
-import './caregiver.css';
-
 
 // Avatar in the top bar; opens a small menu with Logout. Parents sign in with a code, so there is no password.
 function UserMenu() {
@@ -31,9 +29,20 @@ function UserMenu() {
     };
   }, [open]);
 
+  const [leaving, setLeaving] = useState(false);
+  const [logoutError, setLogoutError] = useState(null);
+
   const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    if (leaving) return;
+    setLeaving(true);
+    setLogoutError(null);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setLogoutError("Couldn't sign you out. Check your connection and try again.");
+      setLeaving(false);
+    }
   };
 
   return (
@@ -55,9 +64,16 @@ function UserMenu() {
             <strong>{user.name}</strong>
             <small>{ROLE_LABELS[user.role]}</small>
           </div>
-          <button type="button" className="cg-user__item cg-user__item--danger" role="menuitem" onClick={handleLogout}>
-            <LogoutIcon size={16} /> Logout
+          <button
+            type="button"
+            className="cg-user__item cg-user__item--danger"
+            role="menuitem"
+            onClick={handleLogout}
+            disabled={leaving}
+          >
+            <LogoutIcon size={16} /> {leaving ? 'Signing out…' : 'Logout'}
           </button>
+          {logoutError && <p className="form-error cg-user__error" role="alert">{logoutError}</p>}
         </div>
       )}
     </div>

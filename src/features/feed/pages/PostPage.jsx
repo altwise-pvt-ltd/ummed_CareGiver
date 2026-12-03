@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
 import { getPost, togglePostFlag } from '@/shared/api/dataService';
@@ -9,10 +9,11 @@ import {
 } from '@/shared/components/icons';
 import { clockTime, dayDate, dayOfMonth, daysFromToday, monthAbbr } from '@/shared/lib/dateLabels';
 import { renderRichText, richTextToPlain } from '@/shared/lib/richText';
-import { FEED_PATH, postAuthor, postType, readingTime } from '../lib/posts';
+import { FEED_PATH, postAuthor, readingTime } from '../lib/posts';
 import PostImage from '../components/PostImage';
 import VideoPlayer from '../components/VideoPlayer';
 import Comments from '../components/Comments';
+import { TypePill } from '../components/PostCards';
 import { PARENT_COMMENTS } from '@/shared/constants/features';
 import '../feed.css';
 
@@ -98,6 +99,9 @@ export default function PostPage() {
   // null data = the post doesn't exist or isn't for this parent (404).
   const { status, data: post, error, reload, setData } = useAsync(() => getPost(user, postId), [user, postId]);
   const loaded = Boolean(post);
+  // The post whose comments the API has switched off (404): its "N comments" link would lead nowhere.
+  const [commentsOffFor, setCommentsOffFor] = useState(null);
+  const hideCommentLink = useCallback(() => setCommentsOffFor(postId), [postId]);
 
   // Links like /feed/12#comments jump to the comments once the post is drawn.
   useEffect(() => {
@@ -131,7 +135,6 @@ export default function PostPage() {
   }
 
   const author = postAuthor(post);
-  const { label } = postType(post);
   const toggle = async (flag) => {
     if (busy.current.has(flag)) return;
     busy.current.add(flag);
@@ -162,9 +165,7 @@ export default function PostPage() {
     <article className="cg-container pp">
       <Link to={FEED_PATH} className="pp-back"><ArrowLeftIcon size={16} /> Back to feed</Link>
 
-      <span className={`pill pill--tone ${postType(post).tone} pp-type`}>
-        {post.topics[0] ? `${label} · ${post.topics[0]}` : label}
-      </span>
+      <TypePill post={post} withTopic className="pp-type" />
       <h1 className="pp-title">{post.title}</h1>
 
       <div className="pp-author">
@@ -225,7 +226,7 @@ export default function PostPage() {
           >
             <ThanksIcon size={16} /> Thank you · {post.reactions.thanks}
           </button>
-          {PARENT_COMMENTS && (
+          {PARENT_COMMENTS && commentsOffFor !== postId && (
             <a href="#comments" className="pp-react">
               <CommentIcon size={16} /> {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
             </a>
@@ -235,7 +236,7 @@ export default function PostPage() {
       </div>
 
       {/* A new comment can change the post's comment count, so the post is read again after one. */}
-      {PARENT_COMMENTS && <Comments post={post} onChange={reload} />}
+      {PARENT_COMMENTS && <Comments post={post} onChange={reload} onUnavailable={hideCommentLink} />}
     </article>
   );
 }

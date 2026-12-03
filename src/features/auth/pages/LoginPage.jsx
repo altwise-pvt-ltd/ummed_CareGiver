@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import ummeedLogo from '@/assets/images/ummeed-logo.png';
 import { useAuth } from '@/shared/auth/useAuth';
 import { OTP_LENGTH } from '@/shared/api/authApi';
@@ -53,9 +53,10 @@ function Message({ problem }) {
 // Seconds left before a new code can be asked for, as "0:30" or "1:30".
 const countdown = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-function SubmitButton({ busy, busyLabel, children, ...props }) {
+// `disabled` is taken out of props so the spread can't switch the button back on while busy.
+function SubmitButton({ busy, busyLabel, disabled, children, ...props }) {
   return (
-    <button type="submit" className="pl-submit" disabled={busy || props.disabled} {...props}>
+    <button type="submit" className="pl-submit" {...props} disabled={busy || disabled}>
       {busy ? <><span className="pl-spinner" aria-hidden="true" /> {busyLabel}</> : children}
     </button>
   );
@@ -158,7 +159,17 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
     return () => clearTimeout(timer);
   }, [wait]);
 
+  // Back in the code field once a check is over. The input is disabled while busy, so focusing
+  // it in the same tick as setBusy(false) would do nothing and close the phone keyboard.
+  useEffect(() => {
+    if (!busy) inputRef.current?.focus();
+  }, [busy]);
+
+  // One check at a time: the 4th digit submits on its own, so a tap on Verify must not send a second.
+  const checking = useRef(false);
   const verify = async (value) => {
+    if (checking.current) return;
+    checking.current = true;
     setBusy(true);
     setProblem(null);
     try {
@@ -167,7 +178,8 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
       setProblem(problemOf(err, 'verify'));
       setCode('');
       setBusy(false);
-      inputRef.current?.focus();
+    } finally {
+      checking.current = false;
     }
   };
 
@@ -260,13 +272,23 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
   );
 }
 
+// Where to go after sign-in: the in-app page the parent was sent here from (a shared post, a
+// notification link), else the feed. Only plain app paths are accepted.
+function returnPath(state) {
+  const from = state?.from;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')
+    ? from
+    : '/';
+}
+
 /** Parent sign-in: mobile number, then the code sent by SMS. */
 export default function LoginPage() {
   const { user } = useAuth();
+  const location = useLocation();
   const [sent, setSent] = useState(null); // { mobile, resendAfter } once a code is on its way
   const [lastMobile, setLastMobile] = useState('');
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={returnPath(location.state)} replace />;
 
   return (
     <div className="pl-page">

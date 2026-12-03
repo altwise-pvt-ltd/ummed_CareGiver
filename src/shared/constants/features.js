@@ -1,8 +1,10 @@
-// Switches for features that are built but turned off for now.
+// App-wide switches and limits.
 
 /**
- * Parents can comment on community posts; Branch Admin and Super Admin review them on the Community page.
- * Off: parents only read and react (Helpful / Thank you / Save).
+ * Comments under posts (on). New comments wait for the centre's approval in the staff app.
+ * The API has its own switch: while it is off, the comment endpoints answer 404 and the comments
+ * section hides itself, whatever this says. Set this to false to hide comments in this app
+ * only; parents can then just read and react (Helpful / Thank you / Save).
  */
 export const PARENT_COMMENTS = true;
 

@@ -82,7 +82,7 @@ function Progress({ goal }) {
 }
 
 /** Add, change or remove the log for one day. */
-function DayEditor({ id, goal, day, log, onSave, onRemove, onCancel }) {
+function DayEditor({ id, goal, day, log, now, onSave, onRemove, onCancel }) {
   const [result, setResult] = useState(log?.result ?? null);
   const [note, setNote] = useState(log?.note ?? '');
   const [busy, setBusy] = useState(false);
@@ -101,7 +101,7 @@ function DayEditor({ id, goal, day, log, onSave, onRemove, onCancel }) {
 
   return (
     <div id={id} className="hp-editor" role="group" aria-label={`Practice on ${dayDate(day)}`}>
-      <strong className="hp-editor__day">{dayDate(day)}{day === today() ? ' (today)' : ''}</strong>
+      <strong className="hp-editor__day">{dayDate(day)}{day === now ? ' (today)' : ''}</strong>
       <div>
         <span className="hp-editor__label">How did it go? <small>Optional</small></span>
         <div className="hp-results">
@@ -153,6 +153,7 @@ function HomeGoalCard({ goal, week, onSave, onRemove }) {
   const [open, setOpen] = useState(null); // the day being logged
   const logByDay = Object.fromEntries(goal.logs.map((l) => [l.date, l]));
   const notes = goal.logs.filter((l) => l.note);
+  const now = week.today ?? today(); // the server's date, so the open days match what it accepts
 
   return (
     <li className="gl-card hp-card">
@@ -170,17 +171,17 @@ function HomeGoalCard({ goal, week, onSave, onRemove }) {
       <div className="hp-days" role="group" aria-label="Days practised">
         {weekDays(week.start).map((day) => {
           const log = logByDay[day];
-          const editable = goal.canLog && canLogOn(day, goal.logFrom);
+          const editable = goal.canLog && canLogOn(day, goal.logFrom, now);
           const state = log ? `practised${log.result ? `, ${resultLabel(log.result).toLowerCase()}` : ''}` : 'not logged';
           return (
             <button
               key={day}
               type="button"
-              className={`hp-day ${log ? 'hp-day--done' : ''} ${day === today() ? 'hp-day--today' : ''}`}
+              className={`hp-day ${log ? 'hp-day--done' : ''} ${day === now ? 'hp-day--today' : ''}`}
               disabled={!editable}
               aria-expanded={editable ? open === day : undefined}
               aria-controls={open === day ? editorId : undefined}
-              aria-label={`${dayDate(day)}: ${state}${editable ? '' : day > today() ? ' (not yet)' : ' (too far back to change)'}`}
+              aria-label={`${dayDate(day)}: ${state}${editable ? '' : day > now ? ' (not yet)' : ' (too far back to change)'}`}
               onClick={() => setOpen(open === day ? null : day)}
             >
               <span className="hp-day__name">{weekday(day)}</span>
@@ -197,6 +198,7 @@ function HomeGoalCard({ goal, week, onSave, onRemove }) {
           goal={goal}
           day={open}
           log={logByDay[open]}
+          now={now}
           onSave={async (values) => { await onSave(goal, open, values); setOpen(null); }}
           onRemove={async () => { await onRemove(goal, open); setOpen(null); }}
           onCancel={() => setOpen(null)}
@@ -237,8 +239,11 @@ export default function HomeProgramTab({ child }) {
   const thisWeek = weekStart(today());
   const start = week ?? thisWeek; // the week asked for; `shown` is the week on screen (it lags while loading)
   const shown = data?.week ?? null;
+  // The last answer is for another week (a week switch is loading, or it failed): its cards are
+  // not drawn under this week's title, where a parent would take them for this week's.
+  const stale = Boolean(shown) && shown.start !== start;
   const earliest = addDays(thisWeek, -7 * MAX_WEEKS_BACK);
-  const therapies = data?.therapies ?? [];
+  const therapies = stale ? [] : data?.therapies ?? [];
   const goals = therapies.flatMap((t) => t.goals);
   const onTarget = goals.filter((g) => g.target.count > 0 && g.progress.done >= g.target.count).length;
 
@@ -333,10 +338,10 @@ export default function HomeProgramTab({ child }) {
           </p>
         )}
 
-        {!data && status === 'loading' && <Loading label="Loading the home program…" />}
+        {(!data || stale) && status === 'loading' && <Loading label="Loading the home program…" />}
         {status === 'error' && <LoadError error={error} onRetry={reload} />}
 
-        {data && goals.length === 0 && (
+        {data && !stale && goals.length === 0 && (
           <EmptyState icon={HomeIcon} title="No home program yet">
             When a therapist gives {firstName(child.name)} a goal to practise at home, it shows up here with simple steps.
           </EmptyState>

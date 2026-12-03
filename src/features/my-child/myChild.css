@@ -37,14 +37,14 @@
   display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "tabs rail" "main rail";
   grid-template-rows: auto 1fr; gap: 18px 28px; align-items: start; padding-top: 24px; padding-bottom: 56px;
 }
-.mc-tabs { grid-area: tabs; }
 .mc-main { grid-area: main; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .mc-rail { grid-area: rail; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .mc-compact-only { display: none; }
+.mc-unknown-child { padding-top: 16px; }
 
 /* ---------- Section tabs ---------- */
 .mc-tabs {
-  justify-self: start; max-width: 100%; display: flex; gap: 4px; padding: 4px; border-radius: 12px;
+  grid-area: tabs; justify-self: start; max-width: 100%; display: flex; gap: 4px; padding: 4px; border-radius: 12px;
   background: var(--color-neutral-soft); overflow-x: auto; scrollbar-width: none;
 }
 .mc-tabs::-webkit-scrollbar { display: none; }

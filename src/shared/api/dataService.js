@@ -25,7 +25,6 @@ const isStatus = (err, status, code) => err?.status === status && (!code || err.
 export const COMMENT_MAX_LENGTH = 1000;
 
 // ---------- Mappers ----------
-const toCentre = (c) => (c ? { ...c, branchId: str(c.branchId) } : null);
 
 const toChild = (c) => ({
   id: str(c.childId),
@@ -33,8 +32,7 @@ const toChild = (c) => ({
   age: c.ageYears,
   status: c.childStatus,
   therapies: c.therapies ?? [],
-  centre: toCentre(c.centre),
-  branchId: str(c.centre?.branchId),
+  centre: c.centre ?? null,
   nextReview: c.nextReview ?? null,
   glance: c.glance ?? {},
   counts: { sessionReports: 0, childReports: 0, goals: 0, homeGoals: 0, ...c.counts },
@@ -49,7 +47,6 @@ const NO_FLAGS = { helpful: false, thanks: false, saved: false, going: false };
 const toPost = (p) => ({
   ...p,
   id: str(p.postId),
-  branchId: str(p.branchId),
   cover: p.cover?.url ?? null,
   coverAlt: p.cover?.alt ?? '',
   topics: p.topics ?? [],
@@ -101,15 +98,23 @@ export const getChildGoals = async (user, childId) => {
 // Fallbacks for fields a response may leave out, so a partial answer still renders.
 // A goal without a target count shows no progress bar. Without `canLog` the days stay open:
 // the server still checks every log.
-const toHomeGoal = (g) => {
+// Without `progress`, the period is the one the server would show (the one holding today in the
+// current week, else the week's last day), and it counts the logs this answer has for it.
+const toHomeGoal = (g, week) => {
   const target = { count: 0, period: 'Week', ...g.target };
+  const logs = (g.logs ?? []).filter((l) => l?.date);
+  const now = week.today ?? today();
+  const fallback = () => {
+    const range = periodRange(now >= week.start && now <= week.end ? now : week.end, target.period);
+    return { ...range, done: logs.filter((l) => l.date >= range.start && l.date <= range.end).length };
+  };
   return {
     ...g,
     id: str(g.goalId),
     target,
-    progress: g.progress ?? { ...periodRange(today(), target.period), done: 0 },
+    progress: g.progress ?? fallback(),
     canLog: g.canLog ?? true,
-    logs: (g.logs ?? []).filter((l) => l?.date),
+    logs,
   };
 };
 
@@ -122,9 +127,10 @@ const fallbackWeek = (week) => {
 /** One week of the home program (`week` = any date in it; default this week), grouped by therapy. */
 export const getHomeProgram = async (user, childId, week) => {
   const res = await source(user).homeProgram(childId, week);
+  const shown = res?.week?.start ? res.week : fallbackWeek(week);
   return {
-    week: res?.week?.start ? res.week : fallbackWeek(week),
-    therapies: (res?.therapies ?? []).map((t) => ({ ...t, goals: (t.goals ?? []).map(toHomeGoal) })),
+    week: shown,
+    therapies: (res?.therapies ?? []).map((t) => ({ ...t, goals: (t.goals ?? []).map((g) => toHomeGoal(g, shown)) })),
   };
 };
 
@@ -242,10 +248,24 @@ export const markNotificationRead = (user, id) => source(user).markNotificationR
 export const markAllNotificationsRead = (user) => source(user).markAllNotificationsRead();
 
 // ---------- Comments (K1-K4) ----------
-/** Top-level comments, oldest first, each with its replies. null when the API's comments switch is off (404). */
+const COMMENT_PAGE_SIZE = 50;
+const COMMENT_MAX_PAGES = 20; // 1,000 top-level comments; a safety stop, not a product limit
+
+/**
+ * All top-level comments, oldest first, each with its replies. null when the API's comments
+ * switch is off (404). Every page is read: the list is oldest first, so stopping at the first
+ * page would hide the newest comments, including the one the parent just wrote.
+ */
 export const getComments = async (user, postId) => {
   try {
-    return ((await source(user).comments(postId))?.items ?? []).map(toComment);
+    const all = new Map();
+    for (let page = 1; page <= COMMENT_MAX_PAGES; page += 1) {
+      const res = await source(user).comments(postId, { page, pageSize: COMMENT_PAGE_SIZE });
+      const items = res?.items ?? [];
+      items.forEach((c) => all.set(String(c.commentId), c));
+      if (items.length < COMMENT_PAGE_SIZE || all.size >= (res?.totalCount ?? 0)) break;
+    }
+    return [...all.values()].map(toComment);
   } catch (err) {
     if (isStatus(err, 404)) return null;
     throw err;
@@ -259,5 +279,12 @@ export const addComment = async (user, postId, text, parentId = null) => {
   return toComment(await source(user).addComment(postId, body, parentId));
 };
 
-export const toggleCommentLike = (user, comment) =>
-  comment.likedByMe ? source(user).unlikeComment(comment.id) : source(user).likeComment(comment.id);
+/** K3/K4. Like post reactions, a like that is already there (409) or already gone (404) counts as done. */
+export const toggleCommentLike = async (user, comment) => {
+  const on = !comment.likedByMe;
+  try {
+    await (on ? source(user).likeComment(comment.id) : source(user).unlikeComment(comment.id));
+  } catch (err) {
+    if (!isStatus(err, on ? 409 : 404)) throw err;
+  }
+};

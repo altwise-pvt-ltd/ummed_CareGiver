@@ -1,7 +1,7 @@
 // Layout styles first, so feature styles can build on them.
 import './layout/caregiver.css';
 import { useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/shared/store/authStore';
 import { useAuth } from '@/shared/auth/useAuth';
 import { LoginPage } from '@/features/auth';
@@ -10,10 +10,11 @@ import { MyChildPage } from '@/features/my-child';
 import { NotificationsPage } from '@/features/notifications';
 import CaregiverLayout from './layout/CaregiverLayout';
 
-// Signed-in pages only: anyone else goes to the login page.
+// Signed-in pages only: anyone else goes to the login page, which brings them back here after sign-in.
 function RequireParent() {
   const { user } = useAuth();
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  const { pathname, search, hash } = useLocation();
+  return user ? <Outlet /> : <Navigate to="/login" replace state={{ from: `${pathname}${search}${hash}` }} />;
 }
 
 /** Parent app. Restores the session from the refresh cookie, then lands on the feed. */

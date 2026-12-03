@@ -12,11 +12,11 @@ export function Loading({ label = 'Loading…', compact = false }) {
 }
 
 /** "Couldn't load" block with the server's message and a Try again button. */
-export function LoadError({ error, onRetry, title = "We couldn't load this" }) {
+export function LoadError({ error, onRetry }) {
   return (
     <EmptyState
       icon={AlertIcon}
-      title={title}
+      title="We couldn't load this"
       action={onRetry && <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>}
     >
       {error?.message || 'Something went wrong. Please try again.'}

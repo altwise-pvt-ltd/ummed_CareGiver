@@ -9,7 +9,6 @@ export const localDay = (isoDateTime) => toLocalDate(new Date(isoDateTime));
 const fmt = (iso, options) => at(iso).toLocaleDateString('en-IN', options);
 
 export const daysFromToday = (iso) => Math.round((at(iso) - at(today())) / 86_400_000);
-export const isThisMonth = (iso) => iso.slice(0, 7) === today().slice(0, 7);
 
 export const dayOfMonth = (iso) => iso.slice(8, 10); // "06"
 export const monthAbbr = (iso) => fmt(iso, { month: 'short' }).toUpperCase(); // "NOV"
@@ -63,11 +62,3 @@ export function shortStamp(isoDateTime) {
   if (n > -7) return fmt(day, { weekday: 'short' });
   return shortDate(day);
 }
-
-// "Thu, 19 Nov, 9:00 AM" from an ISO date-time.
-export const dateTimeLabel = (isoDateTime) => {
-  const d = new Date(isoDateTime);
-  const day = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
-  return `${day}, ${time}`;
-};

@@ -33,7 +33,7 @@ const sections = (items) => {
   const day = (n) => daysFromToday(localDay(n.at));
   return [
     { title: 'Today', items: items.filter((n) => day(n) >= 0) },
-    { title: 'This week', items: items.filter((n) => day(n) < 0 && day(n) > -7) },
+    { title: 'Last 7 days', items: items.filter((n) => day(n) < 0 && day(n) > -7) },
     { title: 'Earlier', items: items.filter((n) => day(n) <= -7) },
   ].filter((s) => s.items.length);
 };

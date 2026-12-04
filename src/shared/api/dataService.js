@@ -1,4 +1,5 @@
 import { caregiverApi } from '@/shared/api/caregiverApi';
+import { fromApiTherapy, toApiTherapy } from '@/shared/constants/roles';
 import { today } from '@/shared/lib/format';
 import { addDays, periodRange, weekStart } from '@/shared/lib/practice';
 
@@ -25,23 +26,25 @@ const isStatus = (err, status, code) => err?.status === status && (!code || err.
 export const COMMENT_MAX_LENGTH = 1000;
 
 // ---------- Mappers ----------
+// The API sends therapies as full names ("Occupational Therapy"); pages use the app's codes (ot).
+const withTherapy = (x) => (x && 'therapy' in x ? { ...x, therapy: fromApiTherapy(x.therapy) } : x);
 
 const toChild = (c) => ({
   id: str(c.childId),
   name: c.fullName,
   age: c.ageYears,
   status: c.childStatus,
-  therapies: c.therapies ?? [],
+  therapies: (c.therapies ?? []).map(fromApiTherapy),
   centre: c.centre ?? null,
   nextReview: c.nextReview ?? null,
   glance: c.glance ?? {},
   counts: { sessionReports: 0, childReports: 0, goals: 0, homeGoals: 0, ...c.counts },
 });
 
-const toSession = (s) => ({ ...s, id: str(s.sessionId) });
-const toGoal = (g) => ({ ...g, id: str(g.goalId) });
+const toSession = (s) => ({ ...withTherapy(s), id: str(s.sessionId) });
+const toGoal = (g) => ({ ...withTherapy(g), id: str(g.goalId) });
 const toFee = (f) => ({ ...f, id: str(f.feeId) });
-const toReport = (r) => ({ ...r, id: str(r.reportId) });
+const toReport = (r) => ({ ...withTherapy(r), id: str(r.reportId) });
 
 const NO_FLAGS = { helpful: false, thanks: false, saved: false, going: false };
 const toPost = (p) => ({
@@ -70,7 +73,7 @@ export function appPath(link) {
   return path.startsWith('/') ? path : `/${path}`;
 }
 
-const toNotification = (n) => ({ ...n, id: str(n.notificationId), link: appPath(n.link) });
+const toNotification = (n) => ({ ...withTherapy(n), id: str(n.notificationId), link: appPath(n.link) });
 
 const pageOf = (res, map) => ({ ...res, items: (res?.items ?? []).map(map), totalCount: res?.totalCount ?? 0 });
 
@@ -79,7 +82,8 @@ export const getMyChildren = async (user) => ((await source(user).children())?.i
 
 /** Past sessions, newest first, a page at a time. `monthSummary` covers this month for all therapies. */
 export const getChildSessionReports = async (user, childId, { therapy, page = 1, pageSize = 8 } = {}) => {
-  const res = await source(user).sessionReports(childId, { therapy: therapy === 'all' ? undefined : therapy, page, pageSize });
+  const filter = !therapy || therapy === 'all' ? undefined : user?.isDemo ? therapy : toApiTherapy(therapy);
+  const res = await source(user).sessionReports(childId, { therapy: filter, page, pageSize });
   return { ...pageOf(res, toSession), monthSummary: res?.monthSummary ?? null };
 };
 
@@ -130,7 +134,7 @@ export const getHomeProgram = async (user, childId, week) => {
   const shown = res?.week?.start ? res.week : fallbackWeek(week);
   return {
     week: shown,
-    therapies: (res?.therapies ?? []).map((t) => ({ ...t, goals: (t.goals ?? []).map((g) => toHomeGoal(g, shown)) })),
+    therapies: (res?.therapies ?? []).map((t) => ({ ...withTherapy(t), goals: (t.goals ?? []).map((g) => toHomeGoal(g, shown)) })),
   };
 };
 

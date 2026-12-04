@@ -2,7 +2,7 @@ import { THERAPY_LABELS } from '@/shared/constants/roles';
 import { ActivityIcon, BookIcon, FileIcon, HandIcon, MessageIcon } from '@/shared/components/icons';
 
 // How each therapy is named and coloured in the parent portal.
-const SHORT = { speech: 'Speech', ot: 'Occupational', pt: 'Physiotherapy', special_educator: 'Special Education' };
+const SHORT = { speech: 'Speech', ot: 'Occupational', pt: 'Physiotherapy', special_educator: 'Special Education', aba: 'ABA' };
 const ICONS = { speech: MessageIcon, ot: HandIcon, pt: ActivityIcon, special_educator: BookIcon };
 
 export const therapyShort = (therapy) => SHORT[therapy] ?? 'Care team';

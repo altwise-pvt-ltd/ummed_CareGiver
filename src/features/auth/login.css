@@ -9,8 +9,14 @@
 }
 
 /* ---------- Photo ---------- */
+/* One screen tall and held in place: when the form side is taller than the screen it scrolls,
+   and the photo doesn't stretch with it. */
 .pl-photo {
-  position: relative;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: flex-end;
   padding: 48px;
@@ -50,6 +56,18 @@
 .pl-sub { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-muted); }
 
 .pl-field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--color-text); }
+/* Always takes one line, empty or not, so an error appearing never moves the page. */
+.pl-field__error {
+  min-height: 18px;
+  margin: 6px 0 -8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-danger);
+}
+.pl-field__error svg { flex-shrink: 0; }
 
 /* Mobile number with a fixed +91 */
 .pl-phone {
@@ -191,6 +209,7 @@
 @media (max-width: 699px) {
   .pl-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .pl-photo {
+    position: static; /* a header that scrolls away with the page */
     height: 220px;
     padding: 0;
     background:

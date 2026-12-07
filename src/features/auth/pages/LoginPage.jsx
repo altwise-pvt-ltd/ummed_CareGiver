@@ -3,7 +3,9 @@ import { Navigate, useLocation } from 'react-router-dom';
 import ummeedLogo from '@/assets/images/ummeed-logo.png';
 import { useAuth } from '@/shared/auth/useAuth';
 import { OTP_LENGTH } from '@/shared/api/authApi';
-import { cleanMobileInput, formatMobile, mobileProblem, toMobile } from '../lib/mobile';
+import {
+  MOBILE_TOO_SHORT, cleanMobileInput, formatMobile, mobileProblem, toMobile,
+} from '../lib/mobile';
 import {
   AlertIcon, ArrowLeftIcon, ArrowRightIcon, InfoIcon, MessageIcon, PhoneIcon, WifiOffIcon,
 } from '@/shared/components/icons';
@@ -35,7 +37,7 @@ function problemOf(err, step) {
     return { tone: 'danger', icon: AlertIcon, text: "That code isn't right or has expired. Check it, or ask for a new one." };
   }
   if (step === 'send' && err.status === 400) {
-    return { tone: 'danger', icon: AlertIcon, text: 'Please enter a 10-digit mobile number.' };
+    return { tone: 'danger', icon: AlertIcon, text: MOBILE_TOO_SHORT };
   }
   return { tone: 'danger', icon: AlertIcon, text: err.message };
 }
@@ -68,20 +70,19 @@ function MobileStep({ initial, onSent }) {
   const [value, setValue] = useState(initial ?? ''); // digits only, see cleanMobileInput
   const [left, setLeft] = useState(false); // the parent has left the field once
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(null); // from Send code (or the server)
+  const [problem, setProblem] = useState(null); // from the server, shown as a banner
+  const [sentEmpty, setSentEmpty] = useState(false); // Send code tapped with nothing typed
 
-  // Checked as the parent types: a wrong first digit at once, a short number once they leave the field.
-  const typing = mobileProblem(value, left);
-  const shown = problem ?? (typing ? { tone: 'danger', icon: AlertIcon, text: typing } : null);
+  // The number's problem, in a fixed line under the input so the page never moves as it comes and
+  // goes: a wrong first digit at once, a short number once they leave the field or tap Send code.
+  const fieldError = mobileProblem(value, left) ?? (sentEmpty ? MOBILE_TOO_SHORT : null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const mobile = toMobile(value);
     if (!mobile) {
-      setLeft(true);
-      setProblem({
-        tone: 'danger', icon: AlertIcon, text: mobileProblem(value, true) ?? 'Please enter a 10-digit mobile number.',
-      });
+      setLeft(true); // shows why the number isn't right
+      setSentEmpty(!value);
       return;
     }
     setBusy(true);
@@ -93,7 +94,7 @@ function MobileStep({ initial, onSent }) {
     }
   };
 
-  const invalid = shown?.tone === 'danger';
+  const invalid = Boolean(fieldError) || problem?.tone === 'danger';
   return (
     <form className="pl-form" onSubmit={handleSubmit} noValidate>
       <div className="pl-heading">
@@ -118,14 +119,17 @@ function MobileStep({ initial, onSent }) {
             autoFocus
             value={value}
             aria-invalid={invalid || undefined}
-            aria-describedby="pl-mobile-hint"
-            onChange={(e) => { setValue(cleanMobileInput(e.target.value)); setProblem(null); }}
+            aria-describedby="pl-mobile-error pl-mobile-hint"
+            onChange={(e) => { setValue(cleanMobileInput(e.target.value)); setProblem(null); setSentEmpty(false); }}
             onBlur={() => setLeft(true)}
           />
         </div>
+        <p className="pl-field__error" id="pl-mobile-error" role="alert">
+          {fieldError && <><AlertIcon size={14} /> {fieldError}</>}
+        </p>
       </div>
 
-      <Message problem={shown} />
+      <Message problem={problem} />
 
       <SubmitButton busy={busy} busyLabel="Sending code…">
         Send code <ArrowRightIcon size={16} />

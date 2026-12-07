@@ -19,15 +19,20 @@ export function cleanMobileInput(raw) {
   return digits.slice(0, max);
 }
 
-/** Why a partly typed number can't be right yet, or null. `done` once the parent has left the field. */
+export const MOBILE_TOO_SHORT = 'Please enter a 10-digit mobile number.';
+
+/**
+ * Why a partly typed number can't be right yet, or null. `done` once the parent has left the field.
+ * An empty field is not a problem here: leaving it untouched shouldn't show an error.
+ */
 export function mobileProblem(digits, done = false) {
   if (!digits) return null;
   // A 91 or 0 prefix still being typed: it comes off by itself once the 10 digits are in.
   if (/^(?:91|0)/.test(digits) && digits.length > 10 && !done) return null;
-  if (digits.length > 10) return 'Please enter the 10-digit number without +91 or 0 in front.';
+  if (digits.length > 10) return 'Enter the 10 digits without +91 or 0 in front.';
   if (digits.startsWith('0') && !done) return null;
   if (!/^[6-9]/.test(digits)) return 'Mobile numbers start with 6, 7, 8 or 9.';
-  if (done && digits.length < 10) return 'Please enter a 10-digit mobile number.';
+  if (done && digits.length < 10) return MOBILE_TOO_SHORT;
   return null;
 }
 

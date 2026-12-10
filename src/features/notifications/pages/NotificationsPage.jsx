@@ -105,7 +105,7 @@ export default function NotificationsPage() {
   const markAll = async () => {
     setActionError('');
     try {
-      await markAllNotificationsRead(user);
+      await markAllNotificationsRead();
       list.update((x) => ({ ...x, read: true }));
       setUnreadCount(0);
     } catch (err) {

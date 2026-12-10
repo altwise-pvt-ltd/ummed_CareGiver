@@ -26,7 +26,7 @@ export const useChildrenStore = create((set, get) => ({
 
     // Keep showing what we have while a refresh runs.
     set((s) => ({ status: s.status === 'ready' ? 'ready' : 'loading', error: null }));
-    const request = getMyChildren(user)
+    const request = getMyChildren()
       .then(
         (items) => get().userId === userId && set({ items, status: 'ready', error: null }),
         (error) => get().userId === userId && set((s) => ({ status: s.status === 'ready' ? 'ready' : 'error', error })),

@@ -13,17 +13,6 @@ let generation = 0;
 // The network or the server failed, not the session: the refresh cookie may still be good.
 const isTemporary = (err) => err?.status === 0 || err?.status === 429 || err?.status >= 500;
 
-// Dev builds only: the demo parent signs in against mock data with their mock mobile and
-// code 1234. Nothing is sent to the API and no token is issued, so a full page reload signs
-// them out. The mock data is imported on demand behind import.meta.env.DEV, which production
-// builds replace with false, so it is left out of the production bundle.
-const DEMO_CODE = '1234';
-async function demoParent(mobile) {
-  if (!import.meta.env.DEV) return null;
-  const { caregivers } = await import('@/shared/api/caregiverMockData');
-  return caregivers.find((c) => c.mobile === mobile) ?? null;
-}
-
 // The refresh cookie is shared with the staff app (same API), so a session restored here can
 // belong to a staff member. Only Caregiver sessions are used.
 function toParent(apiUser) {
@@ -39,7 +28,7 @@ function applySession(res) {
   // A renewed token for the same parent keeps the same user object: pages reload their data
   // whenever `user` changes, which would reset lists and drop "Show more" mid-request.
   const prev = useAuthStore.getState().user;
-  const user = prev && !prev.isDemo && prev.id === next.id && prev.name === next.name ? prev : next;
+  const user = prev && prev.id === next.id && prev.name === next.name ? prev : next;
   useAuthStore.setState({ user, accessToken: res.accessToken });
   return user;
 }
@@ -74,22 +63,10 @@ export const useAuthStore = create((set, get) => ({
   accessToken: null,
 
   /** Step 1: send a code to the mobile. Returns { expiresInSeconds, resendAfterSeconds }. */
-  sendCode: async (mobile) => {
-    if (await demoParent(mobile)) return { expiresInSeconds: 300, resendAfterSeconds: 30 };
-    return authApi.sendOtp(mobile);
-  },
+  sendCode: (mobile) => authApi.sendOtp(mobile),
 
   /** Step 2: check the code and sign in. */
-  verifyCode: async (mobile, code) => {
-    const demo = await demoParent(mobile);
-    if (demo) {
-      if (code !== DEMO_CODE) throw Object.assign(new Error('Wrong code'), { status: 401 });
-      const user = { id: demo.id, name: demo.name, role: ROLES.CAREGIVER, isDemo: true };
-      set({ user, accessToken: null });
-      return user;
-    }
-    return applySession(await authApi.verifyOtp(mobile, code));
-  },
+  verifyCode: async (mobile, code) => applySession(await authApi.verifyOtp(mobile, code)),
 
   restore: async () => {
     if (get().status !== 'checking') return;
@@ -103,12 +80,10 @@ export const useAuthStore = create((set, get) => ({
    * Throws if the server can't be reached; the parent stays signed in and can try again.
    */
   logout: async () => {
-    if (!get().user?.isDemo) {
-      await refreshing; // a renewal in flight may replace the cookie; sign out the new one
-      await authApi.logout().catch((err) => {
-        if (err?.status !== 401) throw err; // 401: the session had already ended
-      });
-    }
+    await refreshing; // a renewal in flight may replace the cookie; sign out the new one
+    await authApi.logout().catch((err) => {
+      if (err?.status !== 401) throw err; // 401: the session had already ended
+    });
     generation += 1;
     set({ user: null, accessToken: null });
   },

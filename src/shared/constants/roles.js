@@ -45,7 +45,7 @@ const API_THERAPY = {
 /** App code -> the API's name, for query strings. */
 export const toApiTherapy = (code) => API_THERAPY[code] ?? code;
 
-/** The API's name -> app code. Codes (demo data) pass through; an unknown value is kept as it is. */
+/** The API's name -> app code. A code passes through; an unknown value is kept as it is. */
 export function fromApiTherapy(value) {
   if (value == null || value === '') return value;
   if (value in API_THERAPY || value in THERAPY_LABELS) return value;

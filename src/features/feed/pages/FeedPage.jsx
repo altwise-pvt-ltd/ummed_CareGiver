@@ -41,7 +41,7 @@ export default function FeedPage() {
     (page) => getFeed(user, { category: type, topic, q: query, page, pageSize: PAGE_SIZE }),
     [user, type, topic, query],
   );
-  const sidebar = useAsync(() => getFeedSidebar(user), [user]);
+  const sidebar = useAsync(() => getFeedSidebar(), [user]);
 
   const featured = feed.last?.featured ?? null;
   const rows = feed.items;

@@ -16,6 +16,9 @@ import { MY_CHILD_PATH } from '../paths';
 
 const telHref = (phone) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
+// A session without a visit type is a therapy session, as on the care team's side.
+const visitLabel = (v) => (v === 'assessment' ? 'Assessment' : 'Therapy session');
+
 /** Booked sessions and centre closures in the next 7 days (C3). */
 export function ComingUpCard({ child, centre }) {
   const { user } = useAuth();
@@ -44,7 +47,7 @@ export function ComingUpCard({ child, centre }) {
                 <strong>{therapyName(s.therapy)}</strong>
                 <small>
                   <span className="sr-only">{shortDate(s.date)}, </span>
-                  {[`${upcomingDay(s.date)} · ${clockTime(s.time)}`, s.therapistName].filter(Boolean).join(' · ')}
+                  {[visitLabel(s.visitType), `${upcomingDay(s.date)} · ${clockTime(s.time)}`, s.therapistName].filter(Boolean).join(' · ')}
                 </small>
               </span>
             </li>

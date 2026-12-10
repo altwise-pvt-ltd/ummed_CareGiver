@@ -22,7 +22,7 @@ export const useNotificationStore = create((set) => ({
       return;
     }
     try {
-      const unreadCount = await getUnreadCount(user);
+      const unreadCount = await getUnreadCount();
       if (ticket === latest) set({ unreadCount });
     } catch {
       // The badge is a hint only; the Notifications page shows its own errors.

@@ -4,22 +4,11 @@ import { today } from '@/shared/lib/format';
 import { addDays, periodRange, weekStart } from '@/shared/lib/practice';
 
 // Data for the signed-in parent. Pages only talk to this module.
-// A real parent reads the /api/caregiver endpoints (caregiverApi.js). The dev demo parent has no
-// token, so the same calls are answered from mock data (demoApi.js) with the same JSON shapes.
+// Every call reads the /api/caregiver endpoints (caregiverApi.js).
 // The mappers below turn that JSON into what the pages use: string ids (they are compared with
 // URL params such as ?child=10), a cover URL plus alt text, and app links without "/caregiver".
 // The server enforces who may see what; these functions only shape and combine the answers.
 
-// The demo API is loaded on first use. Every call is async either way, so pages can't tell the
-// difference. Production builds replace import.meta.env.DEV with false, which drops this branch
-// and the mock data behind it from the bundle.
-const demoSource = (user) => new Proxy({}, {
-  get: (_, name) => async (...args) => {
-    const { demoApiFor } = await import('@/shared/api/demoApi');
-    return demoApiFor(user)[name](...args);
-  },
-});
-const source = (user) => (import.meta.env.DEV && user?.isDemo ? demoSource(user) : caregiverApi);
 const str = (value) => (value === null || value === undefined ? null : String(value));
 const isStatus = (err, status, code) => err?.status === status && (!code || err.details?.code === code);
 
@@ -78,23 +67,23 @@ const toNotification = (n) => ({ ...withTherapy(n), id: str(n.notificationId), l
 const pageOf = (res, map) => ({ ...res, items: (res?.items ?? []).map(map), totalCount: res?.totalCount ?? 0 });
 
 // ---------- My Child (C1-C7) ----------
-export const getMyChildren = async (user) => ((await source(user).children())?.items ?? []).map(toChild);
+export const getMyChildren = async () => ((await caregiverApi.children())?.items ?? []).map(toChild);
 
 /** Past sessions, newest first, a page at a time. `monthSummary` covers this month for all therapies. */
 export const getChildSessionReports = async (user, childId, { therapy, page = 1, pageSize = 8 } = {}) => {
-  const filter = !therapy || therapy === 'all' ? undefined : user?.isDemo ? therapy : toApiTherapy(therapy);
-  const res = await source(user).sessionReports(childId, { therapy: filter, page, pageSize });
+  const filter = !therapy || therapy === 'all' ? undefined : toApiTherapy(therapy);
+  const res = await caregiverApi.sessionReports(childId, { therapy: filter, page, pageSize });
   return { ...pageOf(res, toSession), monthSummary: res?.monthSummary ?? null };
 };
 
 /** Booked sessions and centre closures in the next `days` days. */
 export const getComingUp = async (user, childId, days = 7) => {
-  const res = await source(user).comingUp(childId, days);
+  const res = await caregiverApi.comingUp(childId, days);
   return { sessions: (res?.sessions ?? []).map(toSession), closures: res?.closures ?? [] };
 };
 
 export const getChildGoals = async (user, childId) => {
-  const res = await source(user).goals(childId);
+  const res = await caregiverApi.goals(childId);
   return { items: (res?.items ?? []).map(toGoal), summary: res?.summary ?? null };
 };
 
@@ -130,7 +119,7 @@ const fallbackWeek = (week) => {
 
 /** One week of the home program (`week` = any date in it; default this week), grouped by therapy. */
 export const getHomeProgram = async (user, childId, week) => {
-  const res = await source(user).homeProgram(childId, week);
+  const res = await caregiverApi.homeProgram(childId, week);
   const shown = res?.week?.start ? res.week : fallbackWeek(week);
   return {
     week: shown,
@@ -140,12 +129,12 @@ export const getHomeProgram = async (user, childId, week) => {
 
 /** Logs practice for one day (adds or changes it). Returns `{ log, progress }` for that goal. */
 export const logPractice = (user, goalId, date, { result = null, note = null } = {}) =>
-  source(user).logPractice(goalId, date, { result, note: note?.trim() || null });
+  caregiverApi.logPractice(goalId, date, { result, note: note?.trim() || null });
 
 /** Removes the log for one day. Already gone (404) counts as done. */
 export async function removePractice(user, goalId, date) {
   try {
-    await source(user).removePractice(goalId, date);
+    await caregiverApi.removePractice(goalId, date);
   } catch (err) {
     if (!isStatus(err, 404)) throw err;
   }
@@ -156,7 +145,7 @@ export const isGoalLeftHomeProgram = (err) => isStatus(err, 409, 'GOAL_NOT_IN_HO
 
 /** Fees for one year, plus everything still due (any year). */
 export const getChildFees = async (user, childId, year) => {
-  const res = await source(user).fees(childId, year);
+  const res = await caregiverApi.fees(childId, year);
   return {
     ...res,
     availableYears: res?.availableYears ?? [],
@@ -167,11 +156,11 @@ export const getChildFees = async (user, childId, year) => {
   };
 };
 
-export const getChildReports = async (user, childId) => ((await source(user).reports(childId))?.items ?? []).map(toReport);
+export const getChildReports = async (user, childId) => ((await caregiverApi.reports(childId))?.items ?? []).map(toReport);
 
 /** Downloads a shared report's PDF. Throws an ApiError (409 REPORT_PDF_NOT_READY while it is being made). */
 export async function downloadChildReport(user, childId, report) {
-  const { blob, filename } = await source(user).reportPdf(childId, report.id);
+  const { blob, filename } = await caregiverApi.reportPdf(childId, report.id);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -187,12 +176,12 @@ export const isPdfNotReady = (err) => isStatus(err, 409, 'REPORT_PDF_NOT_READY')
 // ---------- Feed (F1-F5) ----------
 /** category: all | articles | tips | events | notices | stories | saved */
 export const getFeed = async (user, { category = 'all', topic, q, page = 1, pageSize = 5 } = {}) => {
-  const res = await source(user).feed({ category, topic: topic || undefined, q: q || undefined, page, pageSize });
+  const res = await caregiverApi.feed({ category, topic: topic || undefined, q: q || undefined, page, pageSize });
   return { ...pageOf(res, toPost), featured: res?.featured ? toPost(res.featured) : null, hasSaved: Boolean(res?.hasSaved) };
 };
 
-export const getFeedSidebar = async (user) => {
-  const res = await source(user).feedSidebar();
+export const getFeedSidebar = async () => {
+  const res = await caregiverApi.feedSidebar();
   return {
     pinnedNotices: (res?.pinnedNotices ?? []).map((p) => ({ ...p, id: str(p.postId), branchId: str(p.branchId) })),
     upcomingEvents: (res?.upcomingEvents ?? []).map((p) => ({ ...p, id: str(p.postId), going: Boolean(p.going) })),
@@ -203,7 +192,7 @@ export const getFeedSidebar = async (user) => {
 /** One post, or null when it doesn't exist or this parent can't see it (the API answers 404). */
 export const getPost = async (user, postId) => {
   try {
-    return toPost(await source(user).post(postId));
+    return toPost(await caregiverApi.post(postId));
   } catch (err) {
     if (isStatus(err, 404)) return null;
     throw err;
@@ -217,7 +206,7 @@ export const getPost = async (user, postId) => {
  * other, and it leaves any other post alone (the parent may have moved on to another post).
  */
 export async function togglePostFlag(user, post, flag) {
-  const api = source(user);
+  const api = caregiverApi;
   const on = !post.mine[flag];
   const forThisPost = (fn) => (p) => (p && p.id === post.id ? fn(p) : p);
   const withFlag = (p, count) => ({
@@ -244,12 +233,12 @@ export async function togglePostFlag(user, post, flag) {
 // ---------- Notifications (N1-N4) ----------
 /** filter: all | unread | child | community | notices */
 export const getNotifications = async (user, { filter = 'all', page = 1, pageSize = 20 } = {}) => {
-  const res = await source(user).notifications({ filter, page, pageSize });
+  const res = await caregiverApi.notifications({ filter, page, pageSize });
   return { ...pageOf(res, toNotification), unreadCount: res?.unreadCount ?? 0 };
 };
-export const getUnreadCount = async (user) => (await source(user).unreadCount())?.unreadCount ?? 0;
-export const markNotificationRead = (user, id) => source(user).markNotificationRead(id);
-export const markAllNotificationsRead = (user) => source(user).markAllNotificationsRead();
+export const getUnreadCount = async () => (await caregiverApi.unreadCount())?.unreadCount ?? 0;
+export const markNotificationRead = (user, id) => caregiverApi.markNotificationRead(id);
+export const markAllNotificationsRead = () => caregiverApi.markAllNotificationsRead();
 
 // ---------- Comments (K1-K4) ----------
 const COMMENT_PAGE_SIZE = 50;
@@ -264,7 +253,7 @@ export const getComments = async (user, postId) => {
   try {
     const all = new Map();
     for (let page = 1; page <= COMMENT_MAX_PAGES; page += 1) {
-      const res = await source(user).comments(postId, { page, pageSize: COMMENT_PAGE_SIZE });
+      const res = await caregiverApi.comments(postId, { page, pageSize: COMMENT_PAGE_SIZE });
       const items = res?.items ?? [];
       items.forEach((c) => all.set(String(c.commentId), c));
       if (items.length < COMMENT_PAGE_SIZE || all.size >= (res?.totalCount ?? 0)) break;
@@ -280,14 +269,14 @@ export const addComment = async (user, postId, text, parentId = null) => {
   const body = typeof text === 'string' ? text.trim() : '';
   if (!body) throw new Error('Please write a comment first.');
   if (body.length > COMMENT_MAX_LENGTH) throw new Error(`Comments can be up to ${COMMENT_MAX_LENGTH} characters.`);
-  return toComment(await source(user).addComment(postId, body, parentId));
+  return toComment(await caregiverApi.addComment(postId, body, parentId));
 };
 
 /** K3/K4. Like post reactions, a like that is already there (409) or already gone (404) counts as done. */
 export const toggleCommentLike = async (user, comment) => {
   const on = !comment.likedByMe;
   try {
-    await (on ? source(user).likeComment(comment.id) : source(user).unlikeComment(comment.id));
+    await (on ? caregiverApi.likeComment(comment.id) : caregiverApi.unlikeComment(comment.id));
   } catch (err) {
     if (!isStatus(err, on ? 409 : 404)) throw err;
   }

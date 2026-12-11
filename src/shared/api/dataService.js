@@ -1,4 +1,5 @@
 import { caregiverApi } from '@/shared/api/caregiverApi';
+import { apiUrl } from '@/shared/api/client';
 import { fromApiTherapy, toApiTherapy } from '@/shared/constants/roles';
 import { today } from '@/shared/lib/format';
 import { addDays, periodRange, weekStart } from '@/shared/lib/practice';
@@ -39,7 +40,7 @@ const NO_FLAGS = { helpful: false, thanks: false, saved: false, going: false };
 const toPost = (p) => ({
   ...p,
   id: str(p.postId),
-  cover: p.cover?.url ?? null,
+  cover: p.cover?.url ? apiUrl(p.cover.url) : null,
   coverAlt: p.cover?.alt ?? '',
   topics: p.topics ?? [],
   reactions: { helpful: 0, thanks: 0, ...p.reactions },

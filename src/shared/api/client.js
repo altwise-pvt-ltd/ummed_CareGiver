@@ -96,3 +96,9 @@ export const api = {
   delete: (path, options) => request(path, { ...options, method: 'DELETE' }),
   download,
 };
+
+/**
+ * Full address of a link the API returns as a path, e.g. a signed cover `/api/files/...`, so an
+ * <img> loads it from the API when the built app runs on another domain. Full URLs are kept.
+ */
+export const apiUrl = (link) => (typeof link === 'string' && link.startsWith('/') && !link.startsWith('//') ? `${BASE_URL}${link}` : link);

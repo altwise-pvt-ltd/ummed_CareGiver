@@ -1,9 +1,10 @@
 import { THERAPY_LABELS } from '@/shared/constants/roles';
-import { ActivityIcon, BookIcon, FileIcon, HandIcon, MessageIcon } from '@/shared/components/icons';
+import { ActivityIcon, FileIcon, HandIcon, MessageIcon } from '@/shared/components/icons';
 
-// How each therapy is named and coloured in the parent portal.
-const SHORT = { speech: 'Speech', ot: 'Occupational', pt: 'Physiotherapy', special_educator: 'Special Education', aba: 'ABA' };
-const ICONS = { speech: MessageIcon, ot: HandIcon, pt: ActivityIcon, special_educator: BookIcon };
+// How each therapy (codes in constants/roles.js) is named and coloured in the parent portal.
+// ABA has no icon or colour of its own, so it uses the general ones.
+const SHORT = { speech: 'Speech', ot: 'Occupational', pt: 'Physiotherapy', aba: 'ABA' };
+const ICONS = { speech: MessageIcon, ot: HandIcon, pt: ActivityIcon };
 
 export const therapyShort = (therapy) => SHORT[therapy] ?? 'Care team';
 export const therapyName = (therapy) => THERAPY_LABELS[therapy] ?? 'Care team';

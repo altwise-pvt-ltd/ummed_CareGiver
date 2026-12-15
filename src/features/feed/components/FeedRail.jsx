@@ -5,9 +5,10 @@ import {
   ArrowRightIcon, CalendarDayIcon, CheckIcon, FileIcon, HashIcon, PinIcon, RupeeIcon, TargetIcon,
 } from '@/shared/components/icons';
 import {
-  clockTime, dayDate, dayOfMonth, daysFromToday, monthAbbr, relativeDay, shortDate, upcomingDay,
+  clockTime, dayDate, dayOfMonth, daysFromToday, isWithinLastDays, monthAbbr, relativeDay, shortDate, upcomingDay,
 } from '@/shared/lib/dateLabels';
 import { formatCurrency, initials } from '@/shared/lib/format';
+import { NEW_REPORT_DAYS } from '@/shared/constants/features';
 import { firstName, therapyShort } from '@/shared/lib/therapy';
 import { postHref } from '../lib/posts';
 import { MY_CHILD_PATH } from '@/features/my-child';
@@ -22,7 +23,7 @@ function glanceRows(child, siblingsCount) {
   const search = siblingsCount > 1 ? `?child=${child.id}` : '';
   const rows = [];
 
-  if (latest && daysFromToday(latest.date) >= -2) {
+  if (latest && isWithinLastDays(latest.date, NEW_REPORT_DAYS)) {
     rows.push({ icon: FileIcon, title: 'New session report', text: `${therapyShort(latest.therapy)} · ${relativeDay(latest.date)}`, to: `${MY_CHILD_PATH}${search}` });
   }
   if (next) {
@@ -115,7 +116,7 @@ export function UpcomingEvents({ events }) {
               <span className="fd-event__text">
                 <strong>{p.title}</strong>
                 <small>{upcomingDay(p.event.date)}, {shortDate(p.event.date)} · {clockTime(p.event.time)}</small>
-                {p.going && <span className="fd-event__going"><CheckIcon size={13} /> You&apos;re going</span>}
+                {p.mine.going && <span className="fd-event__going"><CheckIcon size={13} /> You&apos;re going</span>}
               </span>
             </Link>
           </li>

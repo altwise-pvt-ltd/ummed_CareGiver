@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import ummeedLogo from '@/assets/images/ummeed-logo.png';
 import { useAuth } from '@/shared/auth/useAuth';
-import { OTP_LENGTH } from '@/shared/api/authApi';
+import { OTP_LENGTH, OTP_LOCKOUT_MINUTES, OTP_RESEND_SECONDS } from '@/shared/api/authApi';
 import {
   MOBILE_TOO_SHORT, cleanMobileInput, formatMobile, mobileProblem, toMobile,
 } from '../lib/mobile';
@@ -27,7 +27,7 @@ function problemOf(err, step) {
       icon: AlertIcon,
       text: step === 'send'
         ? 'Too many codes asked for this number. Please wait a little and try again.'
-        : 'Too many tries. For your safety, please wait 15 minutes and try again.',
+        : `Too many tries. For your safety, please wait ${OTP_LOCKOUT_MINUTES} minutes and try again.`,
     };
   }
   if (err.status === 503) {
@@ -201,7 +201,7 @@ function CodeStep({ mobile, resendAfter, onChangeNumber }) {
     setProblem(null);
     try {
       const res = await sendCode(mobile);
-      setWait(res?.resendAfterSeconds ?? 30);
+      setWait(res?.resendAfterSeconds ?? OTP_RESEND_SECONDS);
       setCode('');
       setProblem({ tone: 'success', icon: MessageIcon, text: "We've sent you a new code." });
       inputRef.current?.focus();
@@ -319,7 +319,7 @@ export default function LoginPage() {
               initial={lastMobile}
               onSent={(mobile, res) => {
                 setLastMobile(mobile);
-                setSent({ mobile, resendAfter: res?.resendAfterSeconds ?? 30 });
+                setSent({ mobile, resendAfter: res?.resendAfterSeconds ?? OTP_RESEND_SECONDS });
               }}
             />
           )}

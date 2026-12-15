@@ -1,48 +1,38 @@
-// Role keys as the app uses them. Parents only sign in here; staff roles are needed to label
-// the authors of posts, sessions and reports.
+// Only parents sign in here. The API calls their role 'Caregiver'; inside the app it is ROLES.CAREGIVER.
+export const API_ROLE_CAREGIVER = 'Caregiver';
+
 export const ROLES = {
-  SUPER_ADMIN: 'super_admin',
-  BRANCH_ADMIN: 'branch_admin',
-  SOCIAL_WORKER: 'social_worker',
-  PSYCHOLOGIST: 'psychologist',
-  PT: 'pt',
-  OT: 'ot',
-  SPEECH: 'speech',
-  SPECIAL_EDUCATOR: 'special_educator',
   CAREGIVER: 'caregiver',
 };
 
+// The signed-in parent's role, shown in the account menu. Post and comment authors are labelled
+// from the API's `author` (see features/feed/lib/posts.js), not from this.
 export const ROLE_LABELS = {
-  [ROLES.SUPER_ADMIN]: 'Super Admin',
-  [ROLES.BRANCH_ADMIN]: 'Branch Admin',
-  [ROLES.SOCIAL_WORKER]: 'Social Worker',
-  [ROLES.PSYCHOLOGIST]: 'Psychologist',
-  [ROLES.PT]: 'Physiotherapist',
-  [ROLES.OT]: 'Occupational Therapist',
-  [ROLES.SPEECH]: 'Speech Therapist',
-  [ROLES.SPECIAL_EDUCATOR]: 'Special Educator',
   [ROLES.CAREGIVER]: 'Parent',
 };
 
-// Therapy type delivered by each therapist role.
+// The app's therapy codes and their names. The API has exactly these four therapies (Speech,
+// Occupational, Physio, ABA). Special Education is a staff role in the API, not a therapy, so no
+// session, goal or report carries it.
 export const THERAPY_LABELS = {
-  [ROLES.PT]: 'Physiotherapy',
-  [ROLES.OT]: 'Occupational Therapy',
-  [ROLES.SPEECH]: 'Speech Therapy',
-  [ROLES.SPECIAL_EDUCATOR]: 'Special Education',
-  aba: 'ABA Therapy', // no ABA role; children, sessions and goals can still carry it
-};
-
-// The API names a therapy in full ("Occupational Therapy"); inside the app the codes above are used.
-// Special Education is a role, not a therapy, in the API, so it has no API name.
-const API_THERAPY = {
-  [ROLES.PT]: 'Physiotherapy',
-  [ROLES.OT]: 'Occupational Therapy',
-  [ROLES.SPEECH]: 'Speech Therapy',
+  pt: 'Physiotherapy',
+  ot: 'Occupational Therapy',
+  speech: 'Speech Therapy',
   aba: 'ABA Therapy',
 };
 
-/** App code -> the API's name, for query strings. */
+// The API names a therapy in full ("Occupational Therapy"); inside the app the codes above are used.
+const API_THERAPY = {
+  pt: 'Physiotherapy',
+  ot: 'Occupational Therapy',
+  speech: 'Speech Therapy',
+  aba: 'ABA Therapy',
+};
+
+/**
+ * App code -> the API's name, for query strings (C2 ?therapy=). An unknown value is sent as it is:
+ * it came from the API (fromApiTherapy keeps names it doesn't know), so the API knows it.
+ */
 export const toApiTherapy = (code) => API_THERAPY[code] ?? code;
 
 /** The API's name -> app code. A code passes through; an unknown value is kept as it is. */

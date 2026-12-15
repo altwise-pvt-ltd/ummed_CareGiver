@@ -9,7 +9,10 @@ import { firstName, therapyName, toneClass } from '@/shared/lib/therapy';
 import { MY_CHILD_PATH } from '../paths';
 import { ContactCard, NextReviewCard } from './RailCards';
 
-// What the parent sees for each goal's progress.
+// C4 goal `status` (capitalised, from the API). Not the same thing as the trend keys below.
+const GOAL_STATUS = { ACHIEVED: 'Achieved' };
+
+// What the parent sees for each goal's progress, keyed by C4 `trend` (lower case), plus 'achieved'.
 const TREND = {
   on_track: { label: 'On track', tone: 'success' },
   almost: { label: 'Almost there', tone: 'success' },
@@ -17,7 +20,7 @@ const TREND = {
   achieved: { label: 'Achieved', tone: 'info' },
 };
 // No trend yet (null): show no label rather than guess "On track" for the parent.
-const trendOf = (goal) => (goal.status === 'Achieved' ? 'achieved' : goal.trend ?? null);
+const trendOf = (goal) => (goal.status === GOAL_STATUS.ACHIEVED ? 'achieved' : goal.trend ?? null);
 
 function updatedWhen(iso) {
   const n = daysFromToday(iso);
@@ -95,7 +98,7 @@ function GoalCard({ goal: g, childId }) {
 export default function GoalsTab({ child }) {
   const { user } = useAuth();
   const { centre } = child;
-  const { status, data, error, reload } = useAsync(() => getChildGoals(user, child.id), [user, child.id]);
+  const { status, data, error, reload } = useAsync(() => getChildGoals(child.id), [user, child.id]);
   const goals = data?.items ?? [];
 
   // One group per therapy, in the order of the child's therapies.
@@ -104,10 +107,8 @@ export default function GoalsTab({ child }) {
     .map((therapy) => ({ therapy, goals: goals.filter((g) => g.therapy === therapy) }))
     .filter((group) => group.goals.length > 0);
 
-  const count = (...trends) => goals.filter((g) => trends.includes(trendOf(g))).length;
-  const summary = data?.summary ?? {
-    total: goals.length, onTrack: count('on_track', 'almost'), needsPractice: count('needs_practice'), achieved: count('achieved'),
-  };
+  // The server's counts (C4 summary). If it leaves them out, the card shows no numbers rather than our own count.
+  const summary = data?.summary ?? null;
 
   return (
     <>
@@ -147,12 +148,14 @@ export default function GoalsTab({ child }) {
       <aside className="mc-rail" aria-label="Summary">
         {goals.length > 0 && (
           <section className="cg-card">
-            <h2 className="cg-card__title">{summary.total} goals for {firstName(child.name)}</h2>
-            <div className="mc-stats mc-stats--3">
-              <div className="mc-stat mc-stat--success"><strong>{summary.onTrack}</strong><span>On track</span></div>
-              <div className="mc-stat mc-stat--warning"><strong>{summary.needsPractice}</strong><span>Needs practice</span></div>
-              <div className="mc-stat mc-stat--info"><strong>{summary.achieved}</strong><span>Achieved</span></div>
-            </div>
+            <h2 className="cg-card__title">{summary?.total ?? goals.length} goals for {firstName(child.name)}</h2>
+            {summary && (
+              <div className="mc-stats mc-stats--3">
+                <div className="mc-stat mc-stat--success"><strong>{summary.onTrack}</strong><span>On track</span></div>
+                <div className="mc-stat mc-stat--warning"><strong>{summary.needsPractice}</strong><span>Needs practice</span></div>
+                <div className="mc-stat mc-stat--info"><strong>{summary.achieved}</strong><span>Achieved</span></div>
+              </div>
+            )}
           </section>
         )}
         <NextReviewCard review={child.nextReview} />

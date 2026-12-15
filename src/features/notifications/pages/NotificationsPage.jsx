@@ -13,8 +13,6 @@ import { firstName, toneClass } from '@/shared/lib/therapy';
 import { useNotificationStore } from '../notificationStore';
 import '../notifications.css';
 
-const PAGE_SIZE = 20;
-
 // Icon and colour for each kind of notification. The API does the filtering (N1 ?filter=).
 const KINDS = {
   session_report: { icon: FileIcon },
@@ -75,7 +73,7 @@ export default function NotificationsPage() {
   const [filter, setFilter] = useState('all');
   const [actionError, setActionError] = useState('');
 
-  const list = usePagedList((page) => getNotifications(user, { filter, page, pageSize: PAGE_SIZE }), [user, filter]);
+  const list = usePagedList((page) => getNotifications({ filter, page }), [user, filter]);
 
   // Every list answer carries the current unread count: keep the nav badge in step.
   useEffect(() => {
@@ -97,7 +95,7 @@ export default function NotificationsPage() {
     if (!n.read) {
       list.update((x) => (x.id === n.id ? { ...x, read: true } : x));
       decrement();
-      markNotificationRead(user, n.id).catch(() => {});
+      markNotificationRead(n.id).catch(() => {});
     }
     navigate(n.link);
   };

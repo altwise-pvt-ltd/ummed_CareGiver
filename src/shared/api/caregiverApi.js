@@ -3,6 +3,7 @@ import { api } from '@/shared/api/client';
 // Parent endpoints (/api/caregiver/*), one function per request in the Bruno collection
 // "11. Caregiver Portal". Each returns the API's JSON as is; dataService.js maps it for the pages.
 // Every call needs a Caregiver token. A child, post or notification that isn't the parent's is 404.
+// Page sizes and day counts have no defaults here: dataService.js sets them, in one place.
 
 const qs = (params = {}) => {
   const search = new URLSearchParams();
@@ -20,10 +21,10 @@ export const caregiverApi = {
   /** C1 `{ items: [child] }`: child switcher, feed "at a glance" cards and tab counts. */
   children: () => api.get('/api/caregiver/children'),
   /** C2 `{ items, page, pageSize, totalCount, monthSummary }`. `therapy` is optional. */
-  sessionReports: (childId, { therapy, page = 1, pageSize = 20 } = {}) =>
+  sessionReports: (childId, { therapy, page, pageSize }) =>
     api.get(`${child(childId)}/session-reports${qs({ therapy, page, pageSize })}`),
   /** C3 `{ sessions, closures }` in the next `days` days (1-31). */
-  comingUp: (childId, days = 7) => api.get(`${child(childId)}/coming-up${qs({ days })}`),
+  comingUp: (childId, days) => api.get(`${child(childId)}/coming-up${qs({ days })}`),
   /** C4 `{ items, summary }`. On-hold and stopped goals are left out by the API. */
   goals: (childId) => api.get(`${child(childId)}/goals`),
   /** H1 `{ week, therapies: [{ therapy, therapistName, goals }] }`. `week` is any date in the week. */
@@ -34,14 +35,14 @@ export const caregiverApi = {
   removePractice: (goalId, date) => api.delete(`/api/caregiver/goals/${id(goalId)}/practice/${id(date)}`),
   /** C5 `{ year, availableYears, due, yearTotals, monthlyPackagePerTherapy, items }`. */
   fees: (childId, year) => api.get(`${child(childId)}/fees${qs({ year })}`),
-  /** C6 `{ items }`: reports shared with the family, latest version of each. */
+  /** C6 `{ items }`: reports shared with the family, one entry per report (its latest version). No order is documented. */
   reports: (childId) => api.get(`${child(childId)}/reports`),
   /** C7 the PDF as `{ blob, filename }`. 409 REPORT_PDF_NOT_READY while it is being made. */
   reportPdf: (childId, reportId) => api.download(`${child(childId)}/reports/${id(reportId)}/pdf`, 'application/pdf'),
 
   // ---------- Feed (F1-F5) ----------
   /** F1 `{ featured, items, page, pageSize, totalCount, hasSaved }`. */
-  feed: ({ category, topic, q, page = 1, pageSize = 20 } = {}) =>
+  feed: ({ category, topic, q, page, pageSize }) =>
     api.get(`/api/caregiver/feed${qs({ category, topic, q, page, pageSize })}`),
   /** F2 `{ pinnedNotices, upcomingEvents, popularTopics }`. */
   feedSidebar: () => api.get('/api/caregiver/feed/sidebar'),
@@ -54,7 +55,7 @@ export const caregiverApi = {
 
   // ---------- Notifications (N1-N4) ----------
   /** N1 `{ items, page, pageSize, totalCount, unreadCount }`. filter: all | unread | child | community | notices */
-  notifications: ({ filter = 'all', page = 1, pageSize = 20 } = {}) =>
+  notifications: ({ filter, page, pageSize }) =>
     api.get(`/api/caregiver/notifications${qs({ filter, page, pageSize })}`),
   /** N2 `{ unreadCount }` for the nav badge. */
   unreadCount: () => api.get('/api/caregiver/notifications/unread-count'),
@@ -65,13 +66,13 @@ export const caregiverApi = {
 
   // ---------- Comments (K1-K4). The API answers 404 while its comments switch is off. ----------
   /** K1 `{ items, page, pageSize, totalCount }`: top-level comments with `replies`. */
-  comments: (postId, { page = 1, pageSize = 50 } = {}) =>
+  comments: (postId, { page, pageSize }) =>
     api.get(`/api/caregiver/posts/${id(postId)}/comments${qs({ page, pageSize })}`),
   /** K2 201 the new comment (pending until the centre approves it, unless the post skips review). */
   addComment: (postId, text, parentCommentId = null) =>
     api.post(`/api/caregiver/posts/${id(postId)}/comments`, { text, parentCommentId }),
-  /** K3 like a comment. dataService treats a 409 (already liked, e.g. from another tab) as done. */
+  /** K3 like a comment. 409 when it is already liked (no error code documented, unlike F4's ALREADY_SET). */
   likeComment: (commentId) => api.post(`/api/caregiver/comments/${id(commentId)}/like`),
-  /** K4 take a like back. dataService treats a 404 (no like to remove) as done. */
+  /** K4 take a like back. 404 when there is no like to remove. */
   unlikeComment: (commentId) => api.delete(`/api/caregiver/comments/${id(commentId)}/like`),
 };

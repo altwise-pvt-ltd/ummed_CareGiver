@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { authApi } from '@/shared/api/authApi';
 import { setAuthHandlers } from '@/shared/api/client';
-import { ROLES } from '@/shared/constants/roles';
+import { API_ROLE_CAREGIVER, ROLES } from '@/shared/constants/roles';
 
 // Signed-in parent and access token. Kept in memory only (never in browser storage).
 // After a page reload the session comes back from the HttpOnly refresh cookie.
@@ -16,7 +16,7 @@ const isTemporary = (err) => err?.status === 0 || err?.status === 429 || err?.st
 // The refresh cookie is shared with the staff app (same API), so a session restored here can
 // belong to a staff member. Only Caregiver sessions are used.
 function toParent(apiUser) {
-  if (!apiUser?.roles?.includes('Caregiver')) return null;
+  if (!apiUser?.roles?.includes(API_ROLE_CAREGIVER)) return null;
   // Screens call string methods on `name` (initials, first name), so it is never empty.
   const name = typeof apiUser.fullName === 'string' && apiUser.fullName.trim() ? apiUser.fullName.trim() : 'Parent';
   return { id: String(apiUser.userId), name, role: ROLES.CAREGIVER };

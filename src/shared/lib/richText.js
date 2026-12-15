@@ -1,8 +1,10 @@
 import { generateHTML } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 
-// One schema for the staff editor and the parent post page: paragraphs, H2/H3, bold, italic,
-// underline, lists, quotes and links. Nothing else can be stored or shown.
+// The schema for post bodies: paragraphs, H2/H3, bold, italic, underline, lists, quotes and links.
+// This is the parent app's copy. It must match the staff app's (../Ummed, src/shared/lib/richText.js),
+// where posts are written: change both together. A format only the staff side knows makes the post
+// page fall back to plain text (see RichBody in PostPage.jsx).
 export const richTextExtensions = [
   StarterKit.configure({
     heading: { levels: [2, 3] },

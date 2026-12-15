@@ -11,7 +11,7 @@ export function toMobile(value) {
  * A "+91 98765 43210" or "098765 43210" loses its prefix once exactly 10 digits follow it, so a
  * number that itself starts with 91 is never cut. While a 91 or 0 prefix is still being typed
  * digit by digit, the extra digits are kept (up to 12 or 11) instead of cutting the number at
- * 10, which would turn "91 98220 30303" into the wrong number "91982 20303".
+ * 10, which would turn "91 98765 43210" into the wrong number "91987 65432".
  */
 export function cleanMobileInput(raw) {
   const digits = raw.replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '');

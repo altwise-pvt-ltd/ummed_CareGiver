@@ -99,8 +99,8 @@ function SearchForm({ className, autoFocus, onDone }) {
       <input
         type="search"
         className="cg-search__input"
-        placeholder="Search articles…"
-        aria-label="Search articles"
+        placeholder="Search posts…"
+        aria-label="Search posts"
         maxLength={SEARCH_MAX_LENGTH}
         value={query}
         autoFocus={autoFocus}

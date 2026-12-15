@@ -18,7 +18,7 @@ export const POST_TYPES = {
 const FALLBACK_TYPE = POST_TYPES.article;
 export const postType = (post) => POST_TYPES[post.type] ?? FALLBACK_TYPE;
 
-// `key` is the F1 ?category= value (the URL keeps it as ?type=).
+// `key` is the F1 ?category= value, kept in the feed URL as ?category= too.
 export const CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'articles', label: 'Articles' },
@@ -28,10 +28,17 @@ export const CATEGORIES = [
   { key: 'stories', label: 'Parent stories' },
 ];
 
+/**
+ * Whether a post or comment author is Ummeed staff, from the API's `author.kind` ('staff' | 'parent').
+ * Only kind 'staff' counts: a missing or unknown kind is never shown as staff, so a parent's words
+ * can't carry the staff label. Used for posts and comments alike.
+ */
+export const isStaffAuthor = (author) => author?.kind === 'staff';
+
 // Who wrote a post, from the API's `author`: a staff member (name, role, centre) or a parent (stories).
 export function postAuthor(post) {
   const author = post.author ?? {};
-  const isStaff = author.kind !== 'parent';
+  const isStaff = isStaffAuthor(author);
   const name = author.name || (isStaff ? 'Ummeed team' : 'A parent');
   return {
     name,

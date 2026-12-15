@@ -10,3 +10,9 @@ export const PARENT_COMMENTS = true;
 
 /** Longest feed search the top bar accepts; longer ?q= values in the URL are cut to this. */
 export const SEARCH_MAX_LENGTH = 100;
+
+/** A session report is marked "New" (feed card and report list) for this many days, today included. */
+export const NEW_REPORT_DAYS = 3;
+
+/** A home program goal is marked "Updated" for this many days after the therapist changes it, today included. */
+export const GOAL_UPDATED_DAYS = 7;

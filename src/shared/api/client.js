@@ -3,12 +3,18 @@
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
+/**
+ * A failed request. `message` is ready to show a parent. `status` is the HTTP status (0 = no answer).
+ * `body` is the parsed error body (null if there was none), usually ASP.NET ProblemDetails plus the
+ * API's own `code`: { title, detail, status, code, errors: { field: [messages] } }.
+ * dataService reads `body.code` to tell 409s apart (ALREADY_SET, GOAL_NOT_IN_HOME_PROGRAM, REPORT_PDF_NOT_READY).
+ */
 export class ApiError extends Error {
-  constructor(message, status, details) {
+  constructor(message, status, body = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.details = details;
+    this.body = body;
   }
 }
 
@@ -18,7 +24,7 @@ export const setAuthHandlers = (next) => {
   handlers = { ...handlers, ...next };
 };
 
-// ASP.NET ProblemDetails: { title, detail, status, errors: { field: [messages] } }
+// The message for a failed request: the server's own words first (see ApiError for the body shape).
 function errorMessage(body, status) {
   if (body?.detail) return body.detail;
   if (body?.message) return body.message; // bodies that carry a plain { message }
@@ -26,10 +32,14 @@ function errorMessage(body, status) {
   if (firstFieldError) return firstFieldError;
   if (body?.title) return body.title;
   if (status === 403) return 'You do not have permission to do this.';
-  // 0 = network failure; 5xx with no body = the dev proxy could not reach the API.
-  if (status === 0 || (status >= 500 && !body)) return 'Cannot reach the server. Please check your connection.';
+  if (status === 0) return 'Cannot reach the server. Please check your connection.'; // no answer at all
+  // A 5xx with no body: the server (or, in dev, the proxy in front of it) failed. Not the parent's connection.
+  if (status >= 500) return 'The server is having a problem. Please try again in a few minutes.';
   return 'Something went wrong. Please try again.';
 }
+
+// A 2xx answer whose body isn't JSON, such as an HTML page from a misrouted request.
+const UNREADABLE = 'The server sent an answer the app could not read. Please try again.';
 
 async function send(path, { method = 'GET', body, auth = true, accept = 'application/json' } = {}) {
   const headers = { Accept: accept };
@@ -57,30 +67,35 @@ async function sendWithRenewal(path, options) {
   return res;
 }
 
+/** `{ ok: true, value }` for an empty body (value null) or valid JSON; `{ ok: false }` otherwise. */
 function parseJson(text) {
+  if (!text) return { ok: true, value: null };
   try {
-    return text ? JSON.parse(text) : null;
+    return { ok: true, value: JSON.parse(text) };
   } catch {
-    return null;
+    return { ok: false, value: null };
   }
 }
 
 /**
- * Calls the API and returns the parsed JSON (or null for 204).
+ * Calls the API and returns the parsed JSON, or null when the body is empty (204, or a 2xx with no body).
+ * Throws ApiError for an error status, and for a 2xx body that isn't JSON (so a misrouted request
+ * shows an error instead of an empty list).
  * `auth: false` skips the token and the 401 retry (login, refresh, logout).
  */
 export async function request(path, options = {}) {
   const res = await sendWithRenewal(path, options);
-  const body = parseJson(res.status === 204 ? '' : await res.text());
-  if (!res.ok) throw new ApiError(errorMessage(body, res.status), res.status, body);
-  return body;
+  const parsed = parseJson(res.status === 204 ? '' : await res.text());
+  if (!res.ok) throw new ApiError(errorMessage(parsed.value, res.status), res.status, parsed.value);
+  if (!parsed.ok) throw new ApiError(UNREADABLE, res.status);
+  return parsed.value;
 }
 
 /** Fetches a file. Returns its blob and the server's file name (null if not readable). */
 export async function download(path, accept) {
   const res = await sendWithRenewal(path, { accept });
   if (!res.ok) {
-    const body = parseJson(await res.text());
+    const body = parseJson(await res.text()).value;
     throw new ApiError(errorMessage(body, res.status), res.status, body);
   }
   const disposition = res.headers.get('Content-Disposition') ?? '';

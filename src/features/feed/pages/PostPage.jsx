@@ -5,7 +5,7 @@ import { getPost, togglePostFlag } from '@/shared/api/dataService';
 import { useAsync } from '@/shared/hooks/useAsync';
 import { EmptyState, LoadError, Loading } from '@/shared/components';
 import {
-  ArrowLeftIcon, BookmarkIcon, CheckIcon, CommentIcon, FileIcon, HeartIcon, InfoIcon, MapPinIcon, ShareIcon, ThanksIcon,
+  ArrowLeftIcon, BookmarkIcon, CheckIcon, CommentIcon, FileIcon, HeartIcon, MapPinIcon, ShareIcon, ThanksIcon,
 } from '@/shared/components/icons';
 import { clockTime, dayDate, dayOfMonth, daysFromToday, monthAbbr } from '@/shared/lib/dateLabels';
 import { renderRichText, richTextToPlain } from '@/shared/lib/richText';
@@ -49,20 +49,6 @@ function EventBox({ post, onToggle }) {
   );
 }
 
-function Body({ blocks }) {
-  return blocks.map((block, i) => {
-    if (block.h) return <h2 key={i} className="pp-body__h">{block.h}</h2>;
-    if (block.tip) {
-      return (
-        <p key={i} className="pp-body__tip">
-          <InfoIcon size={18} /> <span>{block.tip}</span>
-        </p>
-      );
-    }
-    return <p key={i} className="pp-body__p">{block.p}</p>;
-  });
-}
-
 /**
  * Body written in the staff editor: schema-only HTML from TipTap, unsafe links removed (see richText.js).
  * TipTap throws on anything outside this app's schema (say the staff editor gains a format first,
@@ -97,7 +83,7 @@ export default function PostPage() {
   const [shareNote, setShareNote] = useState('');
   const busy = useRef(new Set());
   // null data = the post doesn't exist or isn't for this parent (404).
-  const { status, data: post, error, reload, setData } = useAsync(() => getPost(user, postId), [user, postId]);
+  const { status, data: post, error, reload, setData } = useAsync(() => getPost(postId), [user, postId]);
   const loaded = Boolean(post);
   // The post whose comments the API has switched off (404): its "N comments" link would lead nowhere.
   const [commentsOffFor, setCommentsOffFor] = useState(null);
@@ -139,7 +125,7 @@ export default function PostPage() {
     if (busy.current.has(flag)) return;
     busy.current.add(flag);
     try {
-      setData(await togglePostFlag(user, post, flag));
+      setData(await togglePostFlag(post, flag));
     } catch (err) {
       setShareNote(err.message);
     } finally {
@@ -202,10 +188,11 @@ export default function PostPage() {
 
       {post.type === 'event' && post.event && <EventBox post={post} onToggle={toggle} />}
 
+      {/* F3 sends the body as `bodyDoc` only. A post without one (an event or notice with no text) shows its excerpt. */}
       {post.bodyDoc ? (
         <RichBody doc={post.bodyDoc} />
       ) : (
-        <div className="pp-body"><Body blocks={post.body ?? []} /></div>
+        post.excerpt && <div className="pp-body"><p className="pp-body__p">{post.excerpt}</p></div>
       )}
 
       <div className="pp-reactions">

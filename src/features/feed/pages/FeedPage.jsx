@@ -12,8 +12,6 @@ import { FeaturedPost, PostRow } from '../components/PostCards';
 import { PinnedNotices, PopularTopics, UpcomingEvents, YourChildCards } from '../components/FeedRail';
 import '../feed.css';
 
-const PAGE_SIZE = 5;
-
 function greeting() {
   const hour = new Date().getHours();
   if (hour < 12) return 'Good morning';
@@ -23,7 +21,9 @@ function greeting() {
 
 /**
  * Parent feed: articles, videos, tips, events, notices and parent stories from Ummeed.
- * Filters live in the URL: ?type=events, ?topic=Speech, ?q=sleep (from the top bar search).
+ * Filters live in the URL: ?category=events, ?topic=Speech, ?q=sleep (from the top bar search).
+ * ?category= is the F1 category (plural: events, tips), not a post's `type` (event, tip).
+ * Older links used ?type= for the same thing; it is still read.
  * The API filters and pages the list (F1); the side column comes from F2.
  */
 export default function FeedPage() {
@@ -32,14 +32,14 @@ export default function FeedPage() {
   const [note, setNote] = useState('');
   const busy = useRef(new Set());
 
-  const type = params.get('type') ?? 'all';
+  const category = params.get('category') ?? params.get('type') ?? 'all';
   const topic = params.get('topic') ?? '';
   const query = params.get('q')?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
-  const filtered = type !== 'all' || Boolean(topic) || Boolean(query);
+  const filtered = category !== 'all' || Boolean(topic) || Boolean(query);
 
   const feed = usePagedList(
-    (page) => getFeed(user, { category: type, topic, q: query, page, pageSize: PAGE_SIZE }),
-    [user, type, topic, query],
+    (page) => getFeed({ category, topic, q: query, page }),
+    [user, category, topic, query],
   );
   const sidebar = useAsync(() => getFeedSidebar(), [user]);
 
@@ -48,11 +48,12 @@ export default function FeedPage() {
 
   const setFilter = (changes) => {
     const next = new URLSearchParams(params);
+    if ('category' in changes) next.delete('type'); // the old name, replaced by ?category=
     Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
-    if (next.get('type') === 'all') next.delete('type');
+    if (next.get('category') === 'all') next.delete('category');
     setParams(next);
   };
-  const clearFilters = () => setFilter({ type: null, topic: null, q: null });
+  const clearFilters = () => setFilter({ category: null, topic: null, q: null });
 
   const toggle = async (post, flag) => {
     const key = `${post.id}:${flag}`;
@@ -60,7 +61,7 @@ export default function FeedPage() {
     busy.current.add(key);
     setNote('');
     try {
-      const apply = await togglePostFlag(user, post, flag);
+      const apply = await togglePostFlag(post, flag);
       feed.update(apply);
       feed.updateLast((last) => ({
         ...last,
@@ -75,9 +76,9 @@ export default function FeedPage() {
     }
   };
 
-  const hasSaved = Boolean(feed.last?.hasSaved) || type === 'saved';
+  const hasSaved = Boolean(feed.last?.hasSaved) || category === 'saved';
   const categories = hasSaved ? [...CATEGORIES, { key: 'saved', label: 'Saved' }] : CATEGORIES;
-  const activeLabel = categories.find((c) => c.key === type)?.label ?? 'posts';
+  const activeLabel = categories.find((c) => c.key === category)?.label ?? 'posts';
 
   let content;
   if (feed.status === 'loading') {
@@ -88,7 +89,7 @@ export default function FeedPage() {
     content = filtered ? (
       <EmptyState
         icon={SearchIcon}
-        title={query ? `No results for "${query}"` : `No ${type === 'all' ? 'posts' : activeLabel.toLowerCase()} match`}
+        title={query ? `No results for "${query}"` : `No ${category === 'all' ? 'posts' : activeLabel.toLowerCase()} match`}
         action={<Button variant="secondary" size="sm" onClick={clearFilters}>Clear filter</Button>}
       >
         Try another topic, or clear the filter.
@@ -129,8 +130,8 @@ export default function FeedPage() {
               key={c.key}
               type="button"
               className="cg-chip"
-              aria-pressed={type === c.key}
-              onClick={() => setFilter({ type: c.key })}
+              aria-pressed={category === c.key}
+              onClick={() => setFilter({ category: c.key })}
             >
               {c.label}
             </button>

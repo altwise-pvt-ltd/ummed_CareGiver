@@ -8,7 +8,7 @@ import {
 } from '@/shared/components/icons';
 import { formatCurrency } from '@/shared/lib/format';
 import { dayDate, shortDate } from '@/shared/lib/dateLabels';
-import { FEE_TONE, isFeeDue } from '../lib/fees';
+import { FEE_STATUS, FEE_TONE, isFeeDue } from '../lib/fees';
 import { ContactCard } from './RailCards';
 
 // Payment happens at the centre only (no online payment in the MVP).
@@ -22,7 +22,9 @@ const WAYS_TO_PAY = [
 // The fee's own detail (e.g. "2 therapies"), not the child's current therapies: a one-off fee
 // such as an assessment is not for those.
 function DueBanner({ due, centre }) {
-  const { items, totalAmount, earliestDueDate, isOverdue: overdue } = due;
+  const { items, totalAmount, earliestDueDate } = due;
+  // `isOverdue` is the server's; if it is left out, the items' own server-set status decides.
+  const overdue = due.isOverdue ?? items.some((f) => f.status === FEE_STATUS.OVERDUE);
   const what = items.length === 1
     ? [items[0].description, items[0].detail].filter(Boolean).join(' · ')
     : `${items.length} items: ${items.map((f) => f.description).join(', ')}`;
@@ -33,7 +35,7 @@ function DueBanner({ due, centre }) {
       <div className="fee-due__text">
         <span className="fee-due__kicker">{overdue ? 'Overdue' : 'To pay'}</span>
         <strong>
-          {formatCurrency(totalAmount)}
+          {totalAmount != null ? formatCurrency(totalAmount) : 'Payment due'}
           {earliestDueDate && ` ${overdue ? 'was due on' : 'due by'} ${dayDate(earliestDueDate)}`}
         </strong>
         <span>{what}</span>
@@ -51,22 +53,26 @@ export default function FeesTab({ child }) {
   const { centre } = child;
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
-  const { status, data, error, reload } = useAsync(() => getChildFees(user, child.id, year), [user, child.id, year]);
+  const { status, data, error, reload } = useAsync(() => getChildFees(child.id, year), [user, child.id, year]);
 
   if (!data && status === 'loading') return <div className="mc-main"><Loading label="Loading fees…" /></div>;
   if (!data && status === 'error') return <div className="mc-main"><LoadError error={error} onRetry={reload} /></div>;
 
   const { due, items: rows, yearTotals, availableYears, monthlyPackagePerTherapy } = data;
-  const shownYear = data.year ?? year;
-  const years = availableYears.length ? availableYears : [thisYear];
-  // Nothing billed yet: nothing due, nothing this year and no other years with fees.
-  const noFees = due.items.length === 0 && rows.length === 0 && years.length <= 1;
+  const shownYear = Number(data.year ?? year);
+  // Every year with fees, plus the year on screen (it may have none), newest first. The picker shows
+  // whenever there is another year to open, e.g. in January when all fees are from last year.
+  const years = [...new Set([...availableYears.map(Number), shownYear])].sort((a, b) => b - a);
+  // `due` is null when the server leaves it out: then neither the banner nor "all paid up" shows.
+  const dueItems = due?.items ?? [];
+  // Nothing billed yet: nothing due, nothing in the year shown, and no other year with fees.
+  const noFees = dueItems.length === 0 && rows.length === 0 && years.length === 1;
 
   return (
     <>
       <div className="mc-main">
-        {due.items.length > 0 && <DueBanner due={due} centre={centre} />}
-        {due.items.length === 0 && !noFees && (
+        {dueItems.length > 0 && <DueBanner due={due} centre={centre} />}
+        {due && dueItems.length === 0 && !noFees && (
           <p className="cg-note cg-note--success"><CheckIcon size={16} /> You&apos;re all paid up. Thank you!</p>
         )}
 
@@ -104,7 +110,7 @@ export default function FeesTab({ child }) {
                 </div>
                 {rows.map((f) => {
                   const open = isFeeDue(f);
-                  const late = f.status === 'Overdue'; // worked out by the server (business time zone)
+                  const late = f.status === FEE_STATUS.OVERDUE;
                   return (
                     <div key={f.id} className={`fee-row ${open ? 'fee-row--due' : ''}`} role="row">
                       <span role="cell" className="fee-row__item">
@@ -133,10 +139,12 @@ export default function FeesTab({ child }) {
       <aside className="mc-rail" aria-label="Summary">
         <section className="cg-card">
           <h2 className="cg-card__title">{shownYear === thisYear ? `${shownYear} so far` : shownYear}</h2>
-          <div className="mc-stats mc-stats--2">
-            <div className="mc-stat mc-stat--success"><strong>{formatCurrency(yearTotals.paid)}</strong><span>Paid</span></div>
-            <div className="mc-stat mc-stat--warning"><strong>{formatCurrency(yearTotals.pending)}</strong><span>Unpaid</span></div>
-          </div>
+          {yearTotals && (
+            <div className="mc-stats mc-stats--2">
+              <div className="mc-stat mc-stat--success"><strong>{formatCurrency(yearTotals.paid ?? 0)}</strong><span>Paid</span></div>
+              <div className="mc-stat mc-stat--warning"><strong>{formatCurrency(yearTotals.pending ?? 0)}</strong><span>Unpaid</span></div>
+            </div>
+          )}
           {child.therapies.length > 0 && monthlyPackagePerTherapy != null && (
             <p className="mc-muted mc-small">Monthly package: {formatCurrency(monthlyPackagePerTherapy)} per therapy</p>
           )}

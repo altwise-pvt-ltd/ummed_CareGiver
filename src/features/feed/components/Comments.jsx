@@ -8,6 +8,10 @@ import { Button, CardError, Loading } from '@/shared/components';
 import { ClockIcon, EyeOffIcon, HeartIcon } from '@/shared/components/icons';
 import { timeAgo } from '@/shared/lib/dateLabels';
 import { initials } from '@/shared/lib/format';
+import { isStaffAuthor } from '../lib/posts';
+
+// K1 comment status. Anything else is an approved comment.
+const COMMENT_STATUS = { PENDING: 'pending', HIDDEN: 'hidden' };
 
 // The counter turns amber, and starts being read out, from here on.
 const NEAR_LIMIT = MAX_LENGTH - 100;
@@ -17,7 +21,7 @@ const toneOf = (name) => [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0
 
 // The API sends staff by name and parents as "First L." (never their id).
 function authorOf(comment) {
-  const isStaff = comment.author?.kind === 'staff';
+  const isStaff = isStaffAuthor(comment.author);
   return { name: comment.author?.name || (isStaff ? 'Ummeed team' : 'A parent'), isStaff };
 }
 
@@ -81,7 +85,7 @@ function CommentForm({ onSubmit, placeholder, compact = false, onCancel, autoFoc
 }
 
 function Comment({ comment, canReply, replyingTo, setReplyingTo, onLike, onReply }) {
-  if (comment.status === 'hidden') {
+  if (comment.status === COMMENT_STATUS.HIDDEN) {
     return (
       <li className="cm cm--hidden">
         <span className="cm-avatar cm-avatar--hidden" aria-hidden="true"><EyeOffIcon size={16} /></span>
@@ -91,7 +95,7 @@ function Comment({ comment, canReply, replyingTo, setReplyingTo, onLike, onReply
   }
 
   const author = authorOf(comment);
-  const pending = comment.status === 'pending';
+  const pending = comment.status === COMMENT_STATUS.PENDING;
 
   return (
     <li className="cm">
@@ -159,7 +163,7 @@ export default function Comments({ post, onChange, onUnavailable }) {
   const [replyingTo, setReplyingTo] = useState(null);
   const [likeError, setLikeError] = useState(null);
   const busy = useRef(new Set());
-  const { status, data: comments, error, reload } = useAsync(() => getComments(user, post.id), [user, post.id]);
+  const { status, data: comments, error, reload } = useAsync(() => getComments(post.id), [user, post.id]);
   const unavailable = status === 'ready' && comments === null;
 
   useEffect(() => {
@@ -172,7 +176,7 @@ export default function Comments({ post, onChange, onUnavailable }) {
 
   // Throws on failure, so the form keeps the text and shows the message.
   const submit = async (text, parentId = null) => {
-    await addComment(user, post.id, text, parentId);
+    await addComment(post.id, text, parentId);
     setReplyingTo(null);
     reload();
     onChange?.();
@@ -184,7 +188,7 @@ export default function Comments({ post, onChange, onUnavailable }) {
     busy.current.add(comment.id);
     setLikeError(null);
     try {
-      await toggleCommentLike(user, comment);
+      await toggleCommentLike(comment);
       await reload();
     } catch (err) {
       setLikeError(err);

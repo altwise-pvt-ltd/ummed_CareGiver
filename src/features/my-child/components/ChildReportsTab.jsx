@@ -9,13 +9,12 @@ import { toneClass } from '@/shared/lib/therapy';
 import { ContactCard, NextReviewCard } from './RailCards';
 
 function ReportCard({ report: r, childId }) {
-  const { user } = useAuth();
   const [download, setDownload] = useState('idle'); // idle | loading | failed | not_ready
 
   const handleDownload = async () => {
     setDownload('loading');
     try {
-      await downloadChildReport(user, childId, r);
+      await downloadChildReport(childId, r);
       setDownload('idle');
     } catch (err) {
       setDownload(isPdfNotReady(err) ? 'not_ready' : 'failed');
@@ -52,7 +51,7 @@ function ReportCard({ report: r, childId }) {
           <span>
             {download === 'not_ready'
               ? "The PDF is still being prepared. Please try again in a few minutes."
-              : "The PDF couldn't be downloaded. You can still read the report here."}
+              : `The PDF couldn't be downloaded.${r.summary ? ' You can still read the summary above.' : ''}`}
           </span>
           <button type="button" className="cg-note__action" onClick={handleDownload}>Retry</button>
         </p>
@@ -64,7 +63,7 @@ function ReportCard({ report: r, childId }) {
 export default function ChildReportsTab({ child }) {
   const { user } = useAuth();
   const { centre } = child;
-  const { status, data, error, reload } = useAsync(() => getChildReports(user, child.id), [user, child.id]);
+  const { status, data, error, reload } = useAsync(() => getChildReports(child.id), [user, child.id]);
   const reports = data ?? [];
 
   return (
@@ -93,7 +92,7 @@ export default function ChildReportsTab({ child }) {
           </p>
         </section>
         <NextReviewCard review={child.nextReview} />
-        <ContactCard centre={centre} question="Question about a report?" />
+        <ContactCard centre={centre} question="Question about a child report?" />
       </aside>
     </>
   );

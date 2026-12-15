@@ -1,13 +1,16 @@
 import { NavLink } from 'react-router-dom';
 import { MY_CHILD_PATH } from '../paths';
 
+// "Goals · 3". A count the API left out shows no number, rather than a made-up 0.
+const withCount = (label, n) => (typeof n === 'number' ? `${label} · ${n}` : label);
+
 /** Section tabs. `search` keeps the chosen child (?child=) when moving between tabs. */
 export default function MyChildTabs({ search, counts }) {
   const tabs = [
-    { to: '', label: `Session reports · ${counts.sessions}` },
-    { to: 'reports', label: `Child reports · ${counts.reports}` },
-    { to: 'goals', label: `Goals · ${counts.goals}` },
-    { to: 'home-program', label: `Home program · ${counts.homeGoals}` },
+    { to: '', label: withCount('Session reports', counts.sessions) },
+    { to: 'reports', label: withCount('Child reports', counts.reports) },
+    { to: 'goals', label: withCount('Goals', counts.goals) },
+    { to: 'home-program', label: withCount('Home program', counts.homeGoals) },
     { to: 'fees', label: 'Fees', dot: counts.feeDue },
   ];
 

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/shared/auth/useAuth';
-import { getChildReports, getComingUp } from '@/shared/api/dataService';
+import { COMING_UP_DAYS, getChildReports, getComingUp } from '@/shared/api/dataService';
 import { useAsync } from '@/shared/hooks/useAsync';
 import { CardError, Loading } from '@/shared/components';
 import {
@@ -19,10 +19,10 @@ const telHref = (phone) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 // A session without a visit type is a therapy session, as on the care team's side.
 const visitLabel = (v) => (v === 'assessment' ? 'Assessment' : 'Therapy session');
 
-/** Booked sessions and centre closures in the next 7 days (C3). */
+/** Booked sessions and centre closures in the next COMING_UP_DAYS days (C3). */
 export function ComingUpCard({ child, centre }) {
   const { user } = useAuth();
-  const { status, data, error, reload } = useAsync(() => getComingUp(user, child.id, 7), [user, child.id]);
+  const { status, data, error, reload } = useAsync(() => getComingUp(child.id), [user, child.id]);
   const sessions = data?.sessions ?? [];
   const closures = data?.closures ?? [];
 
@@ -30,7 +30,7 @@ export function ComingUpCard({ child, centre }) {
     <section className="cg-card">
       <header className="cg-card__head">
         <h2 className="cg-card__title"><CalendarDayIcon size={18} /> Coming up</h2>
-        <span className="cg-card__aside">Next 7 days</span>
+        <span className="cg-card__aside">Next {COMING_UP_DAYS} days</span>
       </header>
 
       {!data && status === 'loading' && <Loading compact />}
@@ -54,7 +54,7 @@ export function ComingUpCard({ child, centre }) {
           ))}
         </ul>
       )}
-      {data && sessions.length === 0 && <p className="mc-muted">No sessions booked in the next 7 days.</p>}
+      {data && sessions.length === 0 && <p className="mc-muted">No sessions booked in the next {COMING_UP_DAYS} days.</p>}
 
       {closures.map((c) => (
         <p key={c.date} className="cg-note cg-note--warning mc-note-sm">
@@ -72,11 +72,11 @@ export function ComingUpCard({ child, centre }) {
   );
 }
 
-/** The latest shared child reports (C6), linking to the Child reports tab. */
+/** The 4 most recently shared child reports (C6, sorted in dataService), linking to the Child reports tab. */
 export function ChildReportsCard({ child }) {
   const { user } = useAuth();
   const { search } = useLocation();
-  const { status, data, error, reload } = useAsync(() => getChildReports(user, child.id), [user, child.id]);
+  const { status, data, error, reload } = useAsync(() => getChildReports(child.id), [user, child.id]);
   const reports = data ?? [];
   const to = { pathname: `${MY_CHILD_PATH}/reports`, search };
 

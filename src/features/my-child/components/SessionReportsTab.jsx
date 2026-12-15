@@ -4,11 +4,11 @@ import { getChildSessionReports } from '@/shared/api/dataService';
 import { usePagedList } from '@/shared/hooks/usePagedList';
 import { Button, EmptyState, LoadError, Loading } from '@/shared/components';
 import { FileIcon, HomeIcon } from '@/shared/components/icons';
-import { clockTime, dayOfMonth, daysFromToday, monthAbbr, relativeDay, shortDate } from '@/shared/lib/dateLabels';
+import { clockTime, dayOfMonth, isWithinLastDays, monthAbbr, relativeDay, shortDate } from '@/shared/lib/dateLabels';
+import { NEW_REPORT_DAYS } from '@/shared/constants/features';
 import { firstName, therapyIcon, therapyShort, toneClass } from '@/shared/lib/therapy';
 import { ChildReportsCard, ComingUpCard, ContactCard, MonthCard } from './RailCards';
 
-const PAGE_SIZE = 8;
 const STATUS = {
   Completed: { label: 'Attended', tone: 'success' },
   Missed: { label: 'Missed', tone: 'danger' },
@@ -54,7 +54,7 @@ function TherapyFilter({ therapies, value, onChange, variant }) {
 function SessionReport({ session: s, childFirstName }) {
   const status = STATUS[s.status] ?? { label: s.status, tone: 'neutral' };
   const attended = s.status === 'Completed';
-  const isNew = attended && daysFromToday(s.date) >= -2;
+  const isNew = attended && isWithinLastDays(s.date, NEW_REPORT_DAYS);
   const Icon = therapyIcon(s.therapy);
   const meta = [
     s.therapistName,
@@ -124,11 +124,11 @@ export default function SessionReportsTab({ child }) {
   const { centre } = child;
   const [therapy, setTherapy] = useState('all');
   const list = usePagedList(
-    (page) => getChildSessionReports(user, child.id, { therapy, page, pageSize: PAGE_SIZE }),
+    (page) => getChildSessionReports(child.id, { therapy, page }),
     [user, child.id, therapy],
   );
 
-  const hasAny = child.counts.sessionReports > 0;
+  const hasAny = child.counts.sessionReports !== 0; // unknown (left out by C1) counts as maybe
   const showFilter = child.therapies.length > 1 && hasAny;
   const pick = (value) => setTherapy(value);
 
@@ -181,7 +181,7 @@ export default function SessionReportsTab({ child }) {
         <ChildReportsCard child={child} />
         {showFilter && <TherapyFilter variant="radio" therapies={child.therapies} value={therapy} onChange={pick} />}
         <MonthCard summary={list.last?.monthSummary} />
-        <ContactCard centre={centre} question="Question about a report?" />
+        <ContactCard centre={centre} question="Question about a session?" />
       </aside>
     </>
   );

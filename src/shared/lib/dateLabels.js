@@ -10,6 +10,12 @@ const fmt = (iso, options) => at(iso).toLocaleDateString('en-IN', options);
 
 export const daysFromToday = (iso) => Math.round((at(iso) - at(today())) / 86_400_000);
 
+/**
+ * Whether `iso` (a local YYYY-MM-DD) is one of the last `days` days, today included: days = 3 is today
+ * and the 2 before. A later date counts too, so a phone clock that runs behind doesn't hide a new item.
+ */
+export const isWithinLastDays = (iso, days) => daysFromToday(iso) > -days;
+
 export const dayOfMonth = (iso) => iso.slice(8, 10); // "06"
 export const monthAbbr = (iso) => fmt(iso, { month: 'short' }).toUpperCase(); // "NOV"
 export const shortDate = (iso) => fmt(iso, { day: 'numeric', month: 'short' }); // "12 Nov"

@@ -8,7 +8,8 @@ import { Button, EmptyState, LoadError, Loading } from '@/shared/components';
 import {
   AlertIcon, CheckIcon, ChevronRightIcon, HomeIcon, InfoIcon,
 } from '@/shared/components/icons';
-import { dayDate, daysFromToday, localDay, shortDate } from '@/shared/lib/dateLabels';
+import { dayDate, isWithinLastDays, localDay, shortDate } from '@/shared/lib/dateLabels';
+import { GOAL_UPDATED_DAYS } from '@/shared/constants/features';
 import { today } from '@/shared/lib/format';
 import {
   LOG_WINDOW_DAYS, MAX_WEEKS_BACK, addDays, canLogOn, targetLabel, weekDays, weekStart,
@@ -25,11 +26,11 @@ const RESULTS = [
 const resultLabel = (value) => RESULTS.find((r) => r.value === value)?.label ?? 'Done';
 const weekday = (iso) => new Date(`${iso}T00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
 
-/** Changed by the therapist in the last 7 days: the card shows "Updated". */
-const isRecent = (iso) => Boolean(iso) && daysFromToday(localDay(iso)) >= -7;
+/** Changed by the therapist in the last GOAL_UPDATED_DAYS days (today included): the card shows "Updated". */
+const isRecent = (iso) => Boolean(iso) && isWithinLastDays(localDay(iso), GOAL_UPDATED_DAYS);
 
-function weekTitle(start) {
-  const thisWeek = weekStart(today());
+/** `thisWeek` is the Monday of the server's current week (see HomeProgramTab). */
+function weekTitle(start, thisWeek) {
   if (start === thisWeek) return 'This week';
   if (start === addDays(thisWeek, -7)) return 'Last week';
   return `Week of ${shortDate(start)}`;
@@ -44,21 +45,21 @@ function Instructions({ text }) {
 
 const monthOf = (iso, month = 'long') => new Date(`${iso}T00:00`).toLocaleDateString('en-IN', { month });
 
-/** "this week", "that week", "this month", "in November", "this quarter (Oct–Dec)", "in Jul–Sep". */
-function periodText({ start, end }, period) {
-  const current = today() >= start && today() <= end;
+/** "this week", "that week", "this month", "in November", "this quarter (Oct–Dec)", "in Jul–Sep". `now` is the server's date. */
+function periodText({ start, end }, period, now) {
+  const current = now >= start && now <= end;
   if (period === 'Week') return current ? 'this week' : 'that week';
   if (period === 'Month') return current ? 'this month' : `in ${monthOf(start)}`;
   const months = `${monthOf(start, 'short')}–${monthOf(end, 'short')}`;
   return current ? `this quarter (${months})` : `in ${months}`;
 }
 
-function Progress({ goal }) {
+function Progress({ goal, now }) {
   const { target, progress } = goal;
   if (!(target.count > 0)) return null; // no target from the server: nothing to measure against
   const reached = progress.done >= target.count;
   const pct = Math.min(100, Math.round((progress.done / target.count) * 100));
-  const when = periodText(progress, target.period);
+  const when = periodText(progress, target.period, now);
   return (
     <div className="hp-progress">
       <div
@@ -166,7 +167,7 @@ function HomeGoalCard({ goal, week, onSave, onRemove }) {
       </div>
 
       <Instructions text={goal.instructions} />
-      <Progress goal={goal} />
+      <Progress goal={goal} now={now} />
 
       <div className="hp-days" role="group" aria-label="Days practised">
         {weekDays(week.start).map((day) => {
@@ -231,19 +232,23 @@ export default function HomeProgramTab({ child }) {
     setLeft(false);
     setWeekState(next);
   };
+  // `askedFor` records which request an answer belongs to (null = the current week).
   const { status, data, error, reload, setData } = useAsync(
-    () => getHomeProgram(user, child.id, week ?? undefined),
+    async () => ({ ...(await getHomeProgram(child.id, week ?? undefined)), askedFor: week }),
     [user, child.id, week],
   );
 
-  const thisWeek = weekStart(today());
-  const start = week ?? thisWeek; // the week asked for; `shown` is the week on screen (it lags while loading)
-  const shown = data?.week ?? null;
-  // The last answer is for another week (a week switch is loading, or it failed): its cards are
-  // not drawn under this week's title, where a parent would take them for this week's.
-  const stale = Boolean(shown) && shown.start !== start;
+  // "Today" and "this week" are the server's (H1 week.today), not the phone's: the server logs
+  // against its own date, so a phone with a wrong clock or time zone must not pick another week.
+  const now = data?.week.today ?? today();
+  const thisWeek = weekStart(now);
+  // Only an answer to the request on screen is drawn. While a week switch loads (or after it
+  // failed), the last answer is for another week, and a parent would take its cards for this one's.
+  const fresh = Boolean(data) && data.askedFor === week;
+  const shown = fresh ? data.week : null;
+  const start = shown?.start ?? week ?? thisWeek; // the week in the title
   const earliest = addDays(thisWeek, -7 * MAX_WEEKS_BACK);
-  const therapies = stale ? [] : data?.therapies ?? [];
+  const therapies = fresh ? data.therapies : [];
   const goals = therapies.flatMap((t) => t.goals);
   const onTarget = goals.filter((g) => g.target.count > 0 && g.progress.done >= g.target.count).length;
 
@@ -264,7 +269,7 @@ export default function HomeProgramTab({ child }) {
 
   const save = async (goal, day, values) => {
     try {
-      const res = await logPractice(user, goal.id, day, values);
+      const res = await logPractice(goal.id, day, values);
       setLeft(false);
       updateGoal(goal.id, (g) => {
         const isNew = !g.logs.some((l) => l.date === day);
@@ -287,7 +292,7 @@ export default function HomeProgramTab({ child }) {
 
   const remove = async (goal, day) => {
     try {
-      await removePractice(user, goal.id, day);
+      await removePractice(goal.id, day);
       setLeft(false);
       updateGoal(goal.id, (g) => {
         const had = g.logs.some((l) => l.date === day);
@@ -317,7 +322,7 @@ export default function HomeProgramTab({ child }) {
             <ChevronRightIcon size={18} className="hp-week__prev" />
           </button>
           <span className="hp-week__label" aria-live="polite">
-            <strong>{weekTitle(start)}</strong>
+            <strong>{weekTitle(start, thisWeek)}</strong>
             <small>{shortDate(start)} – {shortDate(addDays(start, 6))}</small>
           </span>
           <button
@@ -338,10 +343,10 @@ export default function HomeProgramTab({ child }) {
           </p>
         )}
 
-        {(!data || stale) && status === 'loading' && <Loading label="Loading the home program…" />}
+        {!fresh && status === 'loading' && <Loading label="Loading the home program…" />}
         {status === 'error' && <LoadError error={error} onRetry={reload} />}
 
-        {data && !stale && goals.length === 0 && (
+        {fresh && goals.length === 0 && (
           <EmptyState icon={HomeIcon} title="No home program yet">
             When a therapist gives {firstName(child.name)} a goal to practise at home, it shows up here with simple steps.
           </EmptyState>
